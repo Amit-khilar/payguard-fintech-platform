@@ -1,0 +1,36 @@
+{
+    "name": "ds_azuresql_payguard",
+    "properties": {
+        "linkedServiceName": {
+            "referenceName": "ls_azuresql_payguard",
+            "type": "LinkedServiceReference"
+        },
+        "annotations": [],
+        "type": "AzureSqlTable",
+        "schema": [
+            {
+                "name": "table_name",
+                "type": "varchar"
+            },
+            {
+                "name": "watermark_column",
+                "type": "varchar"
+            },
+            {
+                "name": "last_watermark_value",
+                "type": "datetime2",
+                "scale": 3
+            },
+            {
+                "name": "last_updated_at",
+                "type": "datetime2",
+                "scale": 3
+            }
+        ],
+        "typeProperties": {
+            "schema": "dbo",
+            "table": "etl_watermarks"
+        }
+    },
+    "type": "Microsoft.DataFactory/factories/datasets"
+}

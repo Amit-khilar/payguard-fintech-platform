@@ -1,0 +1,25 @@
+{
+    "name": "ds_adlspayguard02_landing_bank_data",
+    "properties": {
+        "linkedServiceName": {
+            "referenceName": "ls_adlspayguard02_landing",
+            "type": "LinkedServiceReference"
+        },
+        "annotations": [],
+        "type": "Parquet",
+        "typeProperties": {
+            "location": {
+                "type": "AzureBlobFSLocation",
+                "fileName": {
+                    "value": "@concat('bank_clearing_', formatDateTime(utcnow(), 'yyyyMMdd_HHmmss'), '.parquet')",
+                    "type": "Expression"
+                },
+                "folderPath": "sql_incremental/partner_bank_clearing",
+                "fileSystem": "landing"
+            },
+            "compressionCodec": "snappy"
+        },
+        "schema": []
+    },
+    "type": "Microsoft.DataFactory/factories/datasets"
+}

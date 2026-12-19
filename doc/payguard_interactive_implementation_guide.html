@@ -1,0 +1,2505 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PayGuard — End-to-End FinTech Settlement & Reconciliation Runbook</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            slate: {
+              925: '#0b1120',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Custom scrollbar for code blocks and sidebar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0f172a;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #475569;
+    }
+    .arch-node {
+      transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .arch-node:hover {
+      transform: translateY(-2px);
+    }
+    .arch-node.active-node {
+      ring-width: 2px;
+      border-color: #10b981;
+      box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.25);
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 font-sans antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
+
+  <!-- TOP FIXED HEADER & PROGRESS BAR -->
+  <header class="sticky top-0 z-40 bg-slate-950/90 backdrop-blur-md border-b border-slate-800">
+    <div class="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <!-- Mobile Menu Toggle -->
+        <button id="mobileMenuBtn" type="button" class="lg:hidden p-2 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 hover:text-white hover:border-slate-700" aria-label="Toggle Menu">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
+        </button>
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 via-blue-600 to-emerald-500 flex items-center justify-center shadow-lg shadow-indigo-500/20">
+            <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/>
+            </svg>
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="font-bold text-base sm:text-lg tracking-tight text-white">PayGuard</span>
+              <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">Production Runbook v1.0</span>
+            </div>
+            <p class="text-xs text-slate-400 hidden md:block">End-to-End Azure &amp; Databricks FinTech Settlement &amp; Reconciliation Platform</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Completion Progress Tracker -->
+      <div class="flex items-center gap-3 sm:gap-4">
+        <div class="flex flex-col items-end">
+          <div class="flex items-center gap-2 text-xs font-medium">
+            <span class="text-slate-400 hidden sm:inline">Deployment Progress:</span>
+            <span id="progressText" class="text-emerald-400 font-mono font-semibold">0 / 16 Steps Completed</span>
+          </div>
+          <div class="w-32 sm:w-48 h-2 bg-slate-800 rounded-full overflow-hidden mt-1.5">
+            <div id="progressBar" class="h-full bg-gradient-to-r from-indigo-500 to-emerald-400 rounded-full transition-all duration-300" style="width: 0%"></div>
+          </div>
+        </div>
+        <button id="resetProgressBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white border border-slate-700/80 transition">
+          Reset
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div class="max-w-[1600px] mx-auto flex relative">
+    <!-- RESPONSIVE SIDEBAR NAVIGATION -->
+    <aside id="sidebar" class="fixed lg:sticky top-16 left-0 z-30 w-72 h-[calc(100vh-4rem)] bg-slate-925/95 lg:bg-slate-950 border-r border-slate-800/80 overflow-y-auto transform -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-in-out p-4 flex flex-col gap-4">
+      <!-- Search Input -->
+      <div class="relative">
+        <input id="searchInput" type="text" placeholder="Search steps, tables, SQL, ADF..." class="w-full pl-9 pr-3 py-2 text-xs rounded-xl bg-slate-900 border border-slate-800 text-slate-200 placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500" />
+        <svg class="w-4 h-4 text-slate-500 absolute left-3 top-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+      </div>
+
+      <!-- Quick Jump Links -->
+      <div class="space-y-1">
+        <a href="#architecture-section" class="flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-indigo-300 bg-indigo-500/10 border border-indigo-500/20 hover:bg-indigo-500/20 transition">
+          <span>Interactive Architecture Map</span>
+        </a>
+        <a href="#simulator-section" class="flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-emerald-300 bg-emerald-500/10 border border-emerald-500/20 hover:bg-emerald-500/20 transition">
+          <span>Cut-Off &amp; Recon Simulator</span>
+        </a>
+      </div>
+
+      <!-- Step Navigation Tree -->
+      <nav id="sidebarNav" class="space-y-4 text-xs pb-8">
+        <!-- Populated dynamically from step metadata -->
+      </nav>
+    </aside>
+
+    <!-- MAIN CONTENT AREA -->
+    <main class="flex-1 min-w-0 px-4 sm:px-6 lg:px-10 py-8 space-y-10">
+
+      <!-- HERO / ENVIRONMENT SUMMARY BANNER -->
+      <section class="rounded-2xl bg-gradient-to-br from-slate-900 via-slate-900 to-indigo-950/40 border border-slate-800 p-6 sm:p-8 shadow-xl">
+        <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-6">
+          <div class="space-y-3 max-w-3xl">
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/10 border border-indigo-500/25 text-indigo-300 text-xs font-medium">
+              <span>Subscription: 684e7587-ed98-41f9-a63a-176b04299c69</span>
+              <span>•</span>
+              <span>RG: rg-payguard-dev</span>
+            </div>
+            <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
+              PayGuard FinTech Settlement &amp; Two-Way Reconciliation Guide
+            </h1>
+            <p class="text-sm text-slate-300 leading-relaxed">
+              Complete, reproducible deployment runbook for the <span class="text-white font-semibold">PayGuard</span> payment clearing platform on Azure &amp; Databricks Unity Catalog (<code class="text-emerald-300 font-mono text-xs bg-slate-950 px-1.5 py-0.5 rounded">adb_payguard_dev</code>). Covers ADLS Gen2 ingestion, Azure SQL Serverless T+1/T+2 cut-off batching, Azure Data Factory dynamic watermarks, Medallion Delta pipelines, sliding-window fraud detection, and automated break resolution.
+            </p>
+          </div>
+
+          <!-- Key Verified Metrics Pill Grid -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-2 gap-3 shrink-0">
+            <div class="p-3.5 rounded-xl bg-slate-950/80 border border-slate-800">
+              <div class="text-[11px] uppercase tracking-wider text-slate-400">Bronze Ingested</div>
+              <div class="text-xl font-bold text-white font-mono mt-0.5">247 <span class="text-xs font-normal text-slate-400">rows</span></div>
+              <div class="text-[11px] text-amber-400 mt-0.5">8 JSON files (9 retries)</div>
+            </div>
+            <div class="p-3.5 rounded-xl bg-slate-950/80 border border-slate-800">
+              <div class="text-[11px] uppercase tracking-wider text-slate-400">Silver Deduplicated</div>
+              <div class="text-xl font-bold text-emerald-400 font-mono mt-0.5">238 <span class="text-xs font-normal text-slate-400">unique</span></div>
+              <div class="text-[11px] text-slate-400 mt-0.5">1:1 parity with Azure SQL</div>
+            </div>
+            <div class="p-3.5 rounded-xl bg-slate-950/80 border border-slate-800">
+              <div class="text-[11px] uppercase tracking-wider text-slate-400">Gold Matched</div>
+              <div class="text-xl font-bold text-indigo-400 font-mono mt-0.5">307 <span class="text-xs font-normal text-slate-400">txns</span></div>
+              <div class="text-[11px] text-emerald-400 mt-0.5">₹2,579,851.79 Ready</div>
+            </div>
+            <div class="p-3.5 rounded-xl bg-slate-950/80 border border-slate-800">
+              <div class="text-[11px] uppercase tracking-wider text-slate-400">Breaks &amp; Cut-Off</div>
+              <div class="text-xl font-bold text-rose-400 font-mono mt-0.5">4 / 52</div>
+              <div class="text-[11px] text-slate-400 mt-0.5">4 Mismatch • 52 Held</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- INTERACTIVE ARCHITECTURE DIAGRAM & COMPONENT INSPECTOR -->
+      <section id="architecture-section" class="rounded-2xl bg-slate-900/70 border border-slate-800 p-6 space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg sm:text-xl font-bold text-white flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-indigo-500"></span>
+              Interactive Platform Architecture &amp; Resource Inspector
+            </h2>
+            <p class="text-xs sm:text-sm text-slate-400 mt-1">Click any Azure resource, Lakehouse layer, or orchestration engine below to inspect exact Resource IDs, endpoints, RBAC permissions, and data contracts.</p>
+          </div>
+          <span class="text-xs font-mono text-indigo-300 bg-indigo-950/80 border border-indigo-800/60 px-3 py-1.5 rounded-lg self-start">Click any node to inspect</span>
+        </div>
+
+        <!-- Visual Topology Grid -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+          <!-- Column 1: Sources & Security (3 cols) -->
+          <div class="lg:col-span-3 flex flex-col gap-3 justify-between bg-slate-950/70 p-4 rounded-xl border border-slate-800/80">
+            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">1. Sources &amp; Security</div>
+
+            <button type="button" data-node="adls" class="arch-node active-node text-left p-3.5 rounded-xl bg-slate-900 border border-slate-700 hover:border-indigo-400">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-sky-400">ADLS Gen2 Storage</span>
+                <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-sky-500/10 text-sky-300">eastus</span>
+              </div>
+              <div class="text-sm font-semibold text-white font-mono mt-1">adlspayguard01</div>
+              <div class="text-[11px] text-slate-400 mt-1">Containers: landing, secondary-storage</div>
+            </button>
+
+            <button type="button" data-node="azuresql" class="arch-node text-left p-3.5 rounded-xl bg-slate-900 border border-slate-700 hover:border-indigo-400">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-blue-400">Azure SQL Serverless</span>
+                <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-blue-500/10 text-blue-300">centralindia</span>
+              </div>
+              <div class="text-sm font-semibold text-white font-mono mt-1">sqldb-payguard</div>
+              <div class="text-[11px] text-slate-400 mt-1">partner_bank_clearing, etl_watermarks</div>
+            </button>
+
+            <button type="button" data-node="keyvault" class="arch-node text-left p-3.5 rounded-xl bg-slate-900 border border-slate-700 hover:border-indigo-400">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-amber-400">Azure Key Vault</span>
+                <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-300">RBAC</span>
+              </div>
+              <div class="text-sm font-semibold text-white font-mono mt-1">kv-payguard-01</div>
+              <div class="text-[11px] text-slate-400 mt-1">5 Secrets • Payguard-sc-dev scope</div>
+            </button>
+          </div>
+
+          <!-- Column 2: Ingestion & Governance (3 cols) -->
+          <div class="lg:col-span-3 flex flex-col gap-3 justify-between bg-slate-950/70 p-4 rounded-xl border border-slate-800/80">
+            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">2. Ingestion &amp; Governance</div>
+
+            <button type="button" data-node="adf" class="arch-node text-left p-3.5 rounded-xl bg-slate-900 border border-slate-700 hover:border-indigo-400">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-purple-400">Azure Data Factory</span>
+                <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-purple-500/10 text-purple-300">Cut-Off ETL</span>
+              </div>
+              <div class="text-sm font-semibold text-white font-mono mt-1">adf-payguard-dev</div>
+              <div class="text-[11px] text-slate-400 mt-1">pl_ingest_sql_to_bronze (Parquet)</div>
+            </button>
+
+            <button type="button" data-node="connector" class="arch-node text-left p-3.5 rounded-xl bg-slate-900 border border-slate-700 hover:border-indigo-400">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-teal-400">Access Connector &amp; UC</span>
+                <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-teal-500/10 text-teal-300">Managed ID</span>
+              </div>
+              <div class="text-sm font-semibold text-white font-mono mt-1 truncate">access-connector-payguard...</div>
+              <div class="text-[11px] text-slate-400 mt-1">payguard-external-location (File Events)</div>
+            </button>
+
+            <button type="button" data-node="cluster" class="arch-node text-left p-3.5 rounded-xl bg-slate-900 border border-slate-700 hover:border-indigo-400">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-orange-400">Databricks Compute</span>
+                <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-orange-500/10 text-orange-300">DBR 18.3</span>
+              </div>
+              <div class="text-sm font-semibold text-white font-mono mt-1">payguard-dev</div>
+              <div class="text-[11px] text-slate-400 mt-1">Standard_D4ds_v4 • ODBC 18 Init</div>
+            </button>
+          </div>
+
+          <!-- Column 3: Medallion Lakehouse & Lakeflow (6 cols) -->
+          <div class="lg:col-span-6 flex flex-col gap-3 justify-between bg-slate-950/70 p-4 rounded-xl border border-slate-800/80">
+            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">3. Medallion Lakehouse (adb_payguard_dev) &amp; Lakeflow DAG</div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <button type="button" data-node="bronze" class="arch-node text-left p-3.5 rounded-xl bg-slate-900 border border-amber-700/50 hover:border-amber-400">
+                <div class="text-xs font-bold text-amber-400">Bronze Layer</div>
+                <div class="text-xs font-semibold text-white font-mono mt-1">payment_auth_events</div>
+                <div class="text-[11px] text-slate-400 mt-1">Auto Loader JSON (247 raw rows)</div>
+              </button>
+
+              <button type="button" data-node="silver" class="arch-node text-left p-3.5 rounded-xl bg-slate-900 border border-slate-500/50 hover:border-slate-300">
+                <div class="text-xs font-bold text-slate-300">Silver Track A &amp; B</div>
+                <div class="text-xs font-semibold text-white font-mono mt-1">fact_payment_auth...</div>
+                <div class="text-[11px] text-slate-400 mt-1">fact_bank_clearing (238 deduped)</div>
+              </button>
+
+              <button type="button" data-node="gold" class="arch-node text-left p-3.5 rounded-xl bg-slate-900 border border-emerald-600/50 hover:border-emerald-400">
+                <div class="text-xs font-bold text-emerald-400">Gold Layer</div>
+                <div class="text-xs font-semibold text-white font-mono mt-1">settlement_recon...</div>
+                <div class="text-[11px] text-slate-400 mt-1">fraud_velocity_alerts + 2 Views</div>
+              </button>
+            </div>
+
+            <button type="button" data-node="lakeflow" class="arch-node text-left p-4 rounded-xl bg-gradient-to-r from-indigo-950/70 to-emerald-950/50 border border-indigo-500/40 hover:border-emerald-400">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="text-xs font-bold text-emerald-400 uppercase tracking-wide">Databricks Lakeflow Job: payguard</span>
+                <span class="text-[11px] font-mono px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300">Trigger: UNPAUSED File Arrival (stream_landing/)</span>
+              </div>
+              <div class="mt-2 flex flex-wrap items-center gap-2 text-xs font-mono text-slate-200">
+                <span class="px-2 py-1 rounded bg-slate-900 border border-slate-700">01_bronze_autoloader</span>
+                <span class="text-slate-500">→</span>
+                <span class="px-2 py-1 rounded bg-slate-900 border border-slate-700">02a_silver_cleansing &amp; 02b_silver_bank_clearing</span>
+                <span class="text-slate-500">→</span>
+                <span class="px-2 py-1 rounded bg-slate-900 border border-emerald-700/60 text-emerald-300">03_gold_reconciliation</span>
+              </div>
+            </button>
+          </div>
+        </div>
+
+        <!-- Inspector Details Drawer -->
+        <div id="nodeInspector" class="rounded-xl bg-slate-950 border border-slate-800 p-5">
+          <!-- Populated dynamically on load & node click -->
+        </div>
+      </section>
+
+      <!-- INTERACTIVE CUT-OFF & RECONCILIATION SIMULATOR WIDGET -->
+      <section id="simulator-section" class="rounded-2xl bg-slate-900/70 border border-slate-800 p-6 space-y-5">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <h2 class="text-lg sm:text-xl font-bold text-white flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+              Interactive T+1 / T+2 Cut-Off &amp; Reconciliation Simulator
+            </h2>
+            <p class="text-xs sm:text-sm text-slate-400 mt-1">Toggle through the exact lifecycle states verified during PayGuard execution to inspect ledger counts, payout holds, and break resolutions.</p>
+          </div>
+
+          <!-- Stage Toggle Buttons -->
+          <div class="flex flex-wrap gap-2" id="simButtons">
+            <button type="button" data-stage="dayT" class="sim-btn px-3.5 py-2 rounded-xl text-xs font-semibold bg-indigo-600 text-white shadow-md shadow-indigo-600/25 transition">
+              1. Day T (Live Auth Only)
+            </button>
+            <button type="button" data-stage="dayT1" class="sim-btn px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700 transition">
+              2. Day T+1 (Cutoff = 5m)
+            </button>
+            <button type="button" data-stage="dayT2" class="sim-btn px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700 transition">
+              3. Day T+2 (Cutoff = 0m)
+            </button>
+            <button type="button" data-stage="resolved" class="sim-btn px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700 transition">
+              4. Break Resolution (ADJUSTED)
+            </button>
+          </div>
+        </div>
+
+        <!-- Simulator Output Panel -->
+        <div id="simOutput" class="grid grid-cols-1 lg:grid-cols-12 gap-4 bg-slate-950 border border-slate-800 rounded-xl p-5">
+          <!-- Populated dynamically -->
+        </div>
+      </section>
+
+      <!-- PHASE FILTER TABS -->
+      <section class="space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-800 pb-4">
+          <div>
+            <h2 class="text-xl font-bold text-white">Step-by-Step Deployment &amp; Engineering Runbook</h2>
+            <p class="text-xs sm:text-sm text-slate-400 mt-0.5">Filter by deployment phase or check off steps as you verify your environment.</p>
+          </div>
+          <div id="phaseFilters" class="flex flex-wrap gap-1.5">
+            <button type="button" data-phase="all" class="phase-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white">All Phases (16)</button>
+            <button type="button" data-phase="1" class="phase-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-900 text-slate-300 border border-slate-800 hover:border-slate-700">Phase 1: Infra &amp; Security</button>
+            <button type="button" data-phase="2" class="phase-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-900 text-slate-300 border border-slate-800 hover:border-slate-700">Phase 2: DB &amp; Simulator</button>
+            <button type="button" data-phase="3" class="phase-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-900 text-slate-300 border border-slate-800 hover:border-slate-700">Phase 3: Bronze &amp; Silver A</button>
+            <button type="button" data-phase="4" class="phase-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-900 text-slate-300 border border-slate-800 hover:border-slate-700">Phase 4: ADF Cut-Off</button>
+            <button type="button" data-phase="5" class="phase-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-900 text-slate-300 border border-slate-800 hover:border-slate-700">Phase 5: Silver B &amp; Gold</button>
+            <button type="button" data-phase="6" class="phase-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-900 text-slate-300 border border-slate-800 hover:border-slate-700">Phase 6: Lakeflow &amp; Breaks</button>
+          </div>
+        </div>
+
+        <!-- ALL 16 STEPS CONTAINER -->
+        <div id="stepsContainer" class="space-y-8">
+
+          <!-- =====================================================================
+               PHASE 1: AZURE INFRASTRUCTURE, IDENTITY & SECURITY
+               ===================================================================== -->
+          <div class="phase-header flex items-center gap-3 pt-2" data-phase-group="1">
+            <span class="px-3 py-1 rounded-lg text-xs font-bold uppercase tracking-wider bg-sky-500/10 text-sky-400 border border-sky-500/20">Phase 1</span>
+            <h3 class="text-lg font-bold text-white">Azure Infrastructure, Identity &amp; Security</h3>
+          </div>
+
+          <!-- STEP 1 -->
+          <article id="step-1" class="step-card rounded-2xl bg-slate-900/80 border border-slate-800 overflow-hidden" data-step="1" data-phase="1" data-title="Step 1: Resource Group Creation (rg-payguard-dev)">
+            <div class="p-5 sm:p-6 border-b border-slate-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div class="flex items-start gap-3.5">
+                <input type="checkbox" class="step-checkbox mt-1 w-5 h-5 rounded border-slate-600 bg-slate-950 text-emerald-500 focus:ring-emerald-500 cursor-pointer" data-step-id="1" />
+                <div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-xs font-mono font-bold text-indigo-400">STEP 01</span>
+                    <span class="text-xs px-2 py-0.5 rounded bg-slate-800 text-slate-300 font-mono">eastus</span>
+                  </div>
+                  <h4 class="text-base sm:text-lg font-bold text-white mt-0.5">Resource Group Creation (<code class="text-emerald-300 font-mono text-sm">rg-payguard-dev</code>)</h4>
+                </div>
+              </div>
+              <span class="text-xs font-mono text-slate-400">Microsoft.Resources/resourceGroups</span>
+            </div>
+            <div class="p-5 sm:p-6 space-y-4 text-sm text-slate-300">
+              <p>Provision the primary logical container <code class="text-emerald-300 font-mono text-xs bg-slate-950 px-1.5 py-0.5 rounded">rg-payguard-dev</code> in <strong>East US</strong> under Subscription <code class="text-indigo-300 font-mono text-xs">684e7587-ed98-41f9-a63a-176b04299c69</code> to isolate all PayGuard storage, compute, Key Vault, and orchestration resources.</p>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                <div class="p-3 rounded-xl bg-slate-950 border border-slate-800">
+                  <div class="text-slate-400">Resource Group ID</div>
+                  <div class="font-mono text-slate-200 mt-1 break-all">/subscriptions/684e7587-ed98-41f9-a63a-176b04299c69/resourceGroups/rg-payguard-dev</div>
+                </div>
+                <div class="p-3 rounded-xl bg-slate-950 border border-slate-800">
+                  <div class="text-slate-400">Primary Region</div>
+                  <div class="font-mono text-emerald-400 mt-1">eastus (East US)</div>
+                </div>
+                <div class="p-3 rounded-xl bg-slate-950 border border-slate-800">
+                  <div class="text-slate-400">Provisioning State</div>
+                  <div class="font-mono text-emerald-400 mt-1">Succeeded</div>
+                </div>
+              </div>
+              <div class="rounded-xl bg-slate-950 border border-slate-800 overflow-hidden">
+                <div class="px-4 py-2 bg-slate-900/90 border-b border-slate-800 flex items-center justify-between">
+                  <span class="text-xs font-mono text-slate-400">Azure CLI — Create Resource Group</span>
+                  <button type="button" class="copy-btn px-2.5 py-1 rounded-md text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 transition">Copy</button>
+                </div>
+                <pre class="p-4 text-xs font-mono text-slate-200 overflow-x-auto"><code>az account set --subscription "684e7587-ed98-41f9-a63a-176b04299c69"
+
+az group create \
+  --name rg-payguard-dev \
+  --location eastus</code></pre>
+              </div>
+            </div>
+          </article>
+
+          <!-- STEP 2 -->
+          <article id="step-2" class="step-card rounded-2xl bg-slate-900/80 border border-slate-800 overflow-hidden" data-step="2" data-phase="1" data-title="Step 2: ADLS Gen2 Storage Account & Containers (adlspayguard01)">
+            <div class="p-5 sm:p-6 border-b border-slate-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div class="flex items-start gap-3.5">
+                <input type="checkbox" class="step-checkbox mt-1 w-5 h-5 rounded border-slate-600 bg-slate-950 text-emerald-500 focus:ring-emerald-500 cursor-pointer" data-step-id="2" />
+                <div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-xs font-mono font-bold text-indigo-400">STEP 02</span>
+                    <span class="text-xs px-2 py-0.5 rounded bg-sky-500/10 text-sky-300 font-mono">HNS Enabled • TLS 1.2</span>
+                  </div>
+                  <h4 class="text-base sm:text-lg font-bold text-white mt-0.5">ADLS Gen2 Storage Account &amp; Containers (<code class="text-emerald-300 font-mono text-sm">adlspayguard01</code>)</h4>
+                </div>
+              </div>
+              <span class="text-xs font-mono text-slate-400">Standard_LRS • StorageV2</span>
+            </div>
+            <div class="p-5 sm:p-6 space-y-4 text-sm text-slate-300">
+              <p>Create ADLS Gen2 account <code class="text-emerald-300 font-mono text-xs bg-slate-950 px-1.5 py-0.5 rounded">adlspayguard01</code> with Hierarchical Namespace (<code class="font-mono text-xs">isHnsEnabled: true</code>), public blob access disabled (<code class="font-mono text-xs">allowBlobPublicAccess: false</code>), and TLS 1.2 minimum. Provision two containers and the Medallion directory hierarchy:</p>
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                <div class="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
+                  <div class="font-bold text-sky-400 font-mono">Container 1: landing</div>
+                  <ul class="space-y-1.5 font-mono text-slate-300">
+                    <li>• <span class="text-emerald-300">stream_landing/</span> — Raw NDJSON payment authorization streams</li>
+                    <li>• <span class="text-emerald-300">sql_incremental/partner_bank_clearing/</span> — Incremental Parquet drops from ADF</li>
+                  </ul>
+                </div>
+                <div class="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
+                  <div class="font-bold text-indigo-400 font-mono">Container 2: secondary-storage</div>
+                  <ul class="space-y-1.5 font-mono text-slate-300">
+                    <li>• <span class="text-amber-300">bronze/</span> — External Delta tables, Auto Loader checkpoints &amp; schemas</li>
+                    <li>• <span class="text-slate-200">silver/</span> — Deduplicated fact_payment_authorizations &amp; fact_bank_clearing</li>
+                    <li>• <span class="text-emerald-300">gold/</span> — settlement_reconciliation_ledger &amp; fraud_velocity_alerts</li>
+                  </ul>
+                </div>
+              </div>
+              <div class="rounded-xl bg-slate-950 border border-slate-800 overflow-hidden">
+                <div class="px-4 py-2 bg-slate-900/90 border-b border-slate-800 flex items-center justify-between">
+                  <span class="text-xs font-mono text-slate-400">Azure CLI — Provision ADLS Gen2 &amp; Directory Hierarchy</span>
+                  <button type="button" class="copy-btn px-2.5 py-1 rounded-md text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 transition">Copy</button>
+                </div>
+                <pre class="p-4 text-xs font-mono text-slate-200 overflow-x-auto"><code>az storage account create \
+  --name adlspayguard01 \
+  --resource-group rg-payguard-dev \
+  --location eastus \
+  --sku Standard_LRS \
+  --kind StorageV2 \
+  --enable-hierarchical-namespace true \
+  --min-tls-version TLS1_2 \
+  --allow-blob-public-access false
+
+# Create containers and directories
+az storage fs create --name landing --account-name adlspayguard01 --auth-mode login
+az storage fs create --name secondary-storage --account-name adlspayguard01 --auth-mode login
+
+az storage fs directory create --file-system landing --name stream_landing --account-name adlspayguard01 --auth-mode login
+az storage fs directory create --file-system landing --name sql_incremental/partner_bank_clearing --account-name adlspayguard01 --auth-mode login
+
+for dir in bronze silver gold; do
+  az storage fs directory create --file-system secondary-storage --name $dir --account-name adlspayguard01 --auth-mode login
+done</code></pre>
+              </div>
+            </div>
+          </article>
+
+          <!-- STEP 3 -->
+          <article id="step-3" class="step-card rounded-2xl bg-slate-900/80 border border-slate-800 overflow-hidden" data-step="3" data-phase="1" data-title="Step 3: Azure SQL Server & Serverless Database (sqldb-payguard)">
+            <div class="p-5 sm:p-6 border-b border-slate-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div class="flex items-start gap-3.5">
+                <input type="checkbox" class="step-checkbox mt-1 w-5 h-5 rounded border-slate-600 bg-slate-950 text-emerald-500 focus:ring-emerald-500 cursor-pointer" data-step-id="3" />
+                <div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-xs font-mono font-bold text-indigo-400">STEP 03</span>
+                    <span class="text-xs px-2 py-0.5 rounded bg-blue-500/10 text-blue-300 font-mono">centralindia • GP_S_Gen5_2</span>
+                  </div>
+                  <h4 class="text-base sm:text-lg font-bold text-white mt-0.5">Azure SQL Server &amp; Serverless Database (<code class="text-emerald-300 font-mono text-sm">sqldb-payguard</code>)</h4>
+                </div>
+              </div>
+              <span class="text-xs font-mono text-slate-400">sqlsrv-payguard-01.database.windows.net</span>
+            </div>
+            <div class="p-5 sm:p-6 space-y-4 text-sm text-slate-300">
+              <p>Deploy logical SQL Server <code class="text-emerald-300 font-mono text-xs bg-slate-950 px-1.5 py-0.5 rounded">sqlsrv-payguard-01</code> in <strong>Central India</strong> (<code class="font-mono text-xs">centralindia</code>) with SQL admin <code class="font-mono text-xs text-amber-300">payguard-admin</code> and Microsoft Entra admin <code class="font-mono text-xs">dataengprepnew@outlook.com</code>. Attach Serverless database <code class="text-emerald-300 font-mono text-xs bg-slate-950 px-1.5 py-0.5 rounded">sqldb-payguard</code> (<code class="font-mono text-xs">GP_S_Gen5_2</code>, min 0.5 vCore, 60-min auto-pause, Free Limit enabled) and enable Azure Services firewall access.</p>
+              <div class="rounded-xl bg-slate-950 border border-slate-800 overflow-hidden">
+                <div class="px-4 py-2 bg-slate-900/90 border-b border-slate-800 flex items-center justify-between">
+                  <span class="text-xs font-mono text-slate-400">Azure CLI — Create SQL Server, Serverless DB &amp; Firewall Rule</span>
+                  <button type="button" class="copy-btn px-2.5 py-1 rounded-md text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 transition">Copy</button>
+                </div>
+                <pre class="p-4 text-xs font-mono text-slate-200 overflow-x-auto"><code>az sql server create \
+  --name sqlsrv-payguard-01 \
+  --resource-group rg-payguard-dev \
+  --location centralindia \
+  --admin-user payguard-admin \
+  --admin-password "&lt;STRONG_SQL_PASSWORD&gt;" \
+  --minimal-tls-version 1.2
+
+az sql db create \
+  --resource-group rg-payguard-dev \
+  --server sqlsrv-payguard-01 \
+  --name sqldb-payguard \
+  --edition GeneralPurpose \
+  --family Gen5 \
+  --capacity 2 \
+  --compute-model Serverless \
+  --min-capacity 0.5 \
+  --auto-pause-delay 60 \
+  --use-free-limit true \
+  --free-limit-exhaustion-behavior AutoPause
+
+# Allow Azure services (Databricks &amp; ADF) to connect
+az sql server firewall-rule create \
+  --resource-group rg-payguard-dev \
+  --server sqlsrv-payguard-01 \
+  --name AllowAllWindowsAzureIps \
+  --start-ip-address 0.0.0.0 \
+  --end-ip-address 0.0.0.0</code></pre>
+              </div>
+            </div>
+          </article>
+
+          <!-- STEP 4 -->
+          <article id="step-4" class="step-card rounded-2xl bg-slate-900/80 border border-slate-800 overflow-hidden" data-step="4" data-phase="1" data-title="Step 4: Azure Key Vault, RBAC & 5 Secrets (kv-payguard-01)">
+            <div class="p-5 sm:p-6 border-b border-slate-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div class="flex items-start gap-3.5">
+                <input type="checkbox" class="step-checkbox mt-1 w-5 h-5 rounded border-slate-600 bg-slate-950 text-emerald-500 focus:ring-emerald-500 cursor-pointer" data-step-id="4" />
+                <div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-xs font-mono font-bold text-indigo-400">STEP 04</span>
+                    <span class="text-xs px-2 py-0.5 rounded bg-amber-500/10 text-amber-300 font-mono">enableRbacAuthorization: true</span>
+                  </div>
+                  <h4 class="text-base sm:text-lg font-bold text-white mt-0.5">Azure Key Vault, RBAC &amp; Secrets (<code class="text-emerald-300 font-mono text-sm">kv-payguard-01</code>)</h4>
+                </div>
+              </div>
+              <span class="text-xs font-mono text-slate-400">https://kv-payguard-01.vault.azure.net/</span>
+            </div>
+            <div class="p-5 sm:p-6 space-y-4 text-sm text-slate-300">
+              <p>Create Key Vault <code class="text-emerald-300 font-mono text-xs bg-slate-950 px-1.5 py-0.5 rounded">kv-payguard-01</code> in <strong>East US</strong> with Azure RBAC enabled. Grant <strong>Key Vault Administrator</strong> to both the <code class="font-mono text-xs text-purple-300">adf-payguard-dev</code> Managed Identity (<code class="font-mono text-xs">7f00db43-47bb-43b8-8656-7298f45ccd0e</code>) and the <code class="font-mono text-xs text-orange-300">AzureDatabricks</code> Service Principal, then populate all 5 secrets:</p>
+              <div class="overflow-x-auto rounded-xl border border-slate-800">
+                <table class="w-full text-left text-xs">
+                  <thead class="bg-slate-950 text-slate-400 uppercase font-mono">
+                    <tr>
+                      <th class="px-4 py-2.5">Secret Name</th>
+                      <th class="px-4 py-2.5">Stored Value</th>
+                      <th class="px-4 py-2.5">Consumed By</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-800 bg-slate-900/40 font-mono">
+                    <tr>
+                      <td class="px-4 py-2.5 text-emerald-400 font-semibold">adls-gen2-key</td>
+                      <td class="px-4 py-2.5 text-slate-300">&lt;adlspayguard01 Storage Account Access Key&gt;</td>
+                      <td class="px-4 py-2.5 text-slate-400">Databricks Cluster Spark Config</td>
+                    </tr>
+                    <tr>
+                      <td class="px-4 py-2.5 text-emerald-400 font-semibold">sql-server</td>
+                      <td class="px-4 py-2.5 text-slate-300">sqlsrv-payguard-01.database.windows.net</td>
+                      <td class="px-4 py-2.5 text-slate-400">Databricks Simulator &amp; ADF Linked Service</td>
+                    </tr>
+                    <tr>
+                      <td class="px-4 py-2.5 text-emerald-400 font-semibold">sqldb</td>
+                      <td class="px-4 py-2.5 text-slate-300">sqldb-payguard</td>
+                      <td class="px-4 py-2.5 text-slate-400">Databricks Simulator &amp; ADF Linked Service</td>
+                    </tr>
+                    <tr>
+                      <td class="px-4 py-2.5 text-emerald-400 font-semibold">sql-user</td>
+                      <td class="px-4 py-2.5 text-slate-300">payguard-admin</td>
+                      <td class="px-4 py-2.5 text-slate-400">Databricks Simulator &amp; ADF Linked Service</td>
+                    </tr>
+                    <tr>
+                      <td class="px-4 py-2.5 text-emerald-400 font-semibold">sql-password</td>
+                      <td class="px-4 py-2.5 text-slate-300">&lt;SQL Administrator Password&gt;</td>
+                      <td class="px-4 py-2.5 text-slate-400">Databricks Simulator &amp; ADF Linked Service</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <div class="rounded-xl bg-slate-950 border border-slate-800 overflow-hidden">
+                <div class="px-4 py-2 bg-slate-900/90 border-b border-slate-800 flex items-center justify-between">
+                  <span class="text-xs font-mono text-slate-400">Azure CLI — Create Key Vault, Assign RBAC &amp; Seed Secrets</span>
+                  <button type="button" class="copy-btn px-2.5 py-1 rounded-md text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 transition">Copy</button>
+                </div>
+                <pre class="p-4 text-xs font-mono text-slate-200 overflow-x-auto"><code>az keyvault create \
+  --name kv-payguard-01 \
+  --resource-group rg-payguard-dev \
+  --location eastus \
+  --enable-rbac-authorization true
+
+# Store the 5 required secrets
+az keyvault secret set --vault-name kv-payguard-01 --name "adls-gen2-key" --value "&lt;ADLS_KEY&gt;"
+az keyvault secret set --vault-name kv-payguard-01 --name "sql-server" --value "sqlsrv-payguard-01.database.windows.net"
+az keyvault secret set --vault-name kv-payguard-01 --name "sqldb" --value "sqldb-payguard"
+az keyvault secret set --vault-name kv-payguard-01 --name "sql-user" --value "payguard-admin"
+az keyvault secret set --vault-name kv-payguard-01 --name "sql-password" --value "&lt;SQL_PASSWORD&gt;"</code></pre>
+              </div>
+            </div>
+          </article>
+
+          <!-- STEP 5 -->
+          <article id="step-5" class="step-card rounded-2xl bg-slate-900/80 border border-slate-800 overflow-hidden" data-step="5" data-phase="1" data-title="Step 5: Databricks Workspace & Access Connector (adb-payguard-dev)">
+            <div class="p-5 sm:p-6 border-b border-slate-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div class="flex items-start gap-3.5">
+                <input type="checkbox" class="step-checkbox mt-1 w-5 h-5 rounded border-slate-600 bg-slate-950 text-emerald-500 focus:ring-emerald-500 cursor-pointer" data-step-id="5" />
+                <div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-xs font-mono font-bold text-indigo-400">STEP 05</span>
+                    <span class="text-xs px-2 py-0.5 rounded bg-orange-500/10 text-orange-300 font-mono">Premium • No Public IP (10.139)</span>
+                  </div>
+                  <h4 class="text-base sm:text-lg font-bold text-white mt-0.5">Databricks Workspace &amp; Access Connector (<code class="text-emerald-300 font-mono text-sm">adb-payguard-dev</code>)</h4>
+                </div>
+              </div>
+              <span class="text-xs font-mono text-slate-400">adb-7405613027355116.16.azuredatabricks.net</span>
+            </div>
+            <div class="p-5 sm:p-6 space-y-4 text-sm text-slate-300">
+              <p>Deploy Premium Azure Databricks workspace <code class="text-emerald-300 font-mono text-xs bg-slate-950 px-1.5 py-0.5 rounded">adb-payguard-dev</code> in <strong>East US</strong> with Secure Cluster Connectivity (<code class="font-mono text-xs">enableNoPublicIp: true</code>, VNet prefix <code class="font-mono text-xs">10.139</code>). Provision <code class="text-emerald-300 font-mono text-xs bg-slate-950 px-1.5 py-0.5 rounded">access-connector-payguard-databricks</code> and assign its System-Assigned Managed Identity (<code class="font-mono text-xs">42c1b9e0-4bd2-4a53-8e1c-f219c50c04f5</code>) the <strong>Storage Blob Data Contributor</strong> role on <code class="font-mono text-xs">adlspayguard01</code>.</p>
+              <div class="rounded-xl bg-slate-950 border border-slate-800 overflow-hidden">
+                <div class="px-4 py-2 bg-slate-900/90 border-b border-slate-800 flex items-center justify-between">
+                  <span class="text-xs font-mono text-slate-400">Azure CLI — Create Access Connector &amp; Assign Storage Blob Data Contributor</span>
+                  <button type="button" class="copy-btn px-2.5 py-1 rounded-md text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 transition">Copy</button>
+                </div>
+                <pre class="p-4 text-xs font-mono text-slate-200 overflow-x-auto"><code>az databricks access-connector create \
+  --resource-group rg-payguard-dev \
+  --name access-connector-payguard-databricks \
+  --location eastus \
+  --identity-type SystemAssigned
+
+# Grant Storage Blob Data Contributor to Access Connector MI (42c1b9e0-4bd2-4a53-8e1c-f219c50c04f5)
+az role assignment create \
+  --assignee "42c1b9e0-4bd2-4a53-8e1c-f219c50c04f5" \
+  --role "Storage Blob Data Contributor" \
+  --scope "/subscriptions/684e7587-ed98-41f9-a63a-176b04299c69/resourceGroups/rg-payguard-dev/providers/Microsoft.Storage/storageAccounts/adlspayguard01"</code></pre>
+              </div>
+            </div>
+          </article>
+
+          <!-- =====================================================================
+               PHASE 2: DATABASE SCHEMA, CLUSTER CONFIG & DATA SIMULATOR
+               ===================================================================== -->
+          <div class="phase-header flex items-center gap-3 pt-4" data-phase-group="2">
+            <span class="px-3 py-1 rounded-lg text-xs font-bold uppercase tracking-wider bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">Phase 2</span>
+            <h3 class="text-lg font-bold text-white">Database Schema, Cluster Runtime &amp; Data Simulator</h3>
+          </div>
+
+          <!-- STEP 6 -->
+          <article id="step-6" class="step-card rounded-2xl bg-slate-900/80 border border-slate-800 overflow-hidden" data-step="6" data-phase="2" data-title="Step 6: Azure SQL DDL, Seed Data & Watermark Stored Procedure">
+            <div class="p-5 sm:p-6 border-b border-slate-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div class="flex items-start gap-3.5">
+                <input type="checkbox" class="step-checkbox mt-1 w-5 h-5 rounded border-slate-600 bg-slate-950 text-emerald-500 focus:ring-emerald-500 cursor-pointer" data-step-id="6" />
+                <div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-xs font-mono font-bold text-indigo-400">STEP 06</span>
+                    <span class="text-xs px-2 py-0.5 rounded bg-blue-500/10 text-blue-300 font-mono">T-SQL DDL &amp; Watermark SP</span>
+                  </div>
+                  <h4 class="text-base sm:text-lg font-bold text-white mt-0.5">Azure SQL DDL, Seed Data &amp; Watermark Stored Procedure</h4>
+                </div>
+              </div>
+              <span class="text-xs font-mono text-slate-400">sqldb-payguard</span>
+            </div>
+            <div class="p-5 sm:p-6 space-y-4 text-sm text-slate-300">
+              <p>Execute the complete T-SQL bootstrap script inside <code class="text-emerald-300 font-mono text-xs bg-slate-950 px-1.5 py-0.5 rounded">sqldb-payguard</code> to create <code class="font-mono text-xs">dbo.partner_bank_clearing</code> (with nonclustered covering index <code class="font-mono text-xs">IX_partner_bank_clearing_watermark</code>), <code class="font-mono text-xs">dbo.src_merchants</code> (5 Indian merchants), <code class="font-mono text-xs">dbo.etl_watermarks</code>, and <code class="font-mono text-xs">dbo.usp_update_watermark</code>.</p>
+              <div class="rounded-xl bg-slate-950 border border-slate-800 overflow-hidden">
+                <div class="px-4 py-2 bg-slate-900/90 border-b border-slate-800 flex items-center justify-between">
+                  <span class="text-xs font-mono text-slate-400">T-SQL — Complete Schema, Seed Data &amp; Stored Procedure (sqldb-payguard)</span>
+                  <button type="button" class="copy-btn px-2.5 py-1 rounded-md text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 transition">Copy</button>
+                </div>
+                <pre class="p-4 text-xs font-mono text-slate-200 overflow-x-auto"><code>-- 1. Partner Bank Clearing Table (Simulates HDFC/ICICI T+1 &amp; T+2 Cut-Off Feed)
+CREATE TABLE dbo.partner_bank_clearing (
+    clearing_record_id VARCHAR(64) PRIMARY KEY,
+    transaction_id VARCHAR(64) NOT NULL,
+    bank_reference_number VARCHAR(64) NOT NULL,
+    partner_bank_code VARCHAR(20) NOT NULL,
+    clearing_amount DECIMAL(12, 2) NOT NULL,
+    interchange_fee DECIMAL(10, 2) NOT NULL,
+    net_clearing_amount DECIMAL(12, 2) NOT NULL,
+    clearing_status VARCHAR(30) NOT NULL,
+    settlement_cycle_date DATE NOT NULL,
+    cutoff_batch_tag VARCHAR(30) NULL,          -- 'BATCH_1_PRE_CUTOFF' vs 'BATCH_2_POST_CUTOFF'
+    expected_settlement_cycle VARCHAR(10) NULL, -- 'T+1' vs 'T+2'
+    clearing_received_timestamp DATETIME2(3) NOT NULL
+);
+
+CREATE NONCLUSTERED INDEX IX_partner_bank_clearing_watermark
+ON dbo.partner_bank_clearing (clearing_received_timestamp)
+INCLUDE (transaction_id, clearing_amount, interchange_fee, net_clearing_amount, clearing_status, settlement_cycle_date);
+
+-- 2. Merchant Master Table (Source for SCD Type 2 Dimension)
+CREATE TABLE dbo.src_merchants (
+    merchant_id VARCHAR(32) PRIMARY KEY,
+    merchant_name VARCHAR(120) NOT NULL,
+    business_category VARCHAR(60) NOT NULL,
+    mdr_rate DECIMAL(5, 4) NOT NULL,
+    risk_tier VARCHAR(20) NOT NULL,
+    settlement_account_last4 VARCHAR(4) NOT NULL,
+    updated_at DATETIME2(3) NOT NULL DEFAULT SYSUTCDATETIME()
+);
+
+INSERT INTO dbo.src_merchants (merchant_id, merchant_name, business_category, mdr_rate, risk_tier, settlement_account_last4)
+VALUES
+('MERC_IND_001', 'Zomato Express Kitchens', 'Food Delivery', 0.0150, 'LOW', '8841'),
+('MERC_IND_002', 'UrbanStyle Fashion Pvt Ltd', 'E-Commerce', 0.0180, 'LOW', '3920'),
+('MERC_IND_003', 'QuickMed Pharmacy Online', 'Healthcare', 0.0125, 'LOW', '7104'),
+('MERC_IND_004', 'MetroRide Mobility Services', 'Transport', 0.0140, 'MEDIUM', '5519'),
+('MERC_IND_005', 'ElectroHub Gadgets Store', 'Electronics', 0.0200, 'HIGH', '9023');
+
+-- 3. ADF Watermark Control Table &amp; Stored Procedure
+CREATE TABLE dbo.etl_watermarks (
+    table_name VARCHAR(100) PRIMARY KEY,
+    watermark_column VARCHAR(100) NOT NULL,
+    last_watermark_value DATETIME2(3) NOT NULL,
+    last_updated_at DATETIME2(3) DEFAULT SYSUTCDATETIME()
+);
+
+INSERT INTO dbo.etl_watermarks (table_name, watermark_column, last_watermark_value)
+VALUES
+('dbo.partner_bank_clearing', 'clearing_received_timestamp', '1900-01-01 00:00:00.000'),
+('dbo.src_merchants', 'updated_at', '1900-01-01 00:00:00.000');
+GO
+
+CREATE OR ALTER PROCEDURE dbo.usp_update_watermark
+    @table_name VARCHAR(100),
+    @new_watermark DATETIME2(3)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    UPDATE dbo.etl_watermarks
+    SET last_watermark_value = @new_watermark,
+        last_updated_at = SYSUTCDATETIME()
+    WHERE table_name = @table_name;
+END;
+GO</code></pre>
+              </div>
+            </div>
+          </article>
+
+          <!-- STEP 7 -->
+          <article id="step-7" class="step-card rounded-2xl bg-slate-900/80 border border-slate-800 overflow-hidden" data-step="7" data-phase="2" data-title="Step 7: Databricks Cluster, Secret Scope, ODBC Init Script & PyPI Libraries">
+            <div class="p-5 sm:p-6 border-b border-slate-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div class="flex items-start gap-3.5">
+                <input type="checkbox" class="step-checkbox mt-1 w-5 h-5 rounded border-slate-600 bg-slate-950 text-emerald-500 focus:ring-emerald-500 cursor-pointer" data-step-id="7" />
+                <div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-xs font-mono font-bold text-indigo-400">STEP 07</span>
+                    <span class="text-xs px-2 py-0.5 rounded bg-orange-500/10 text-orange-300 font-mono">1212-041632-cf411n6q • DBR 18.3.11</span>
+                  </div>
+                  <h4 class="text-base sm:text-lg font-bold text-white mt-0.5">Databricks Cluster (<code class="text-emerald-300 font-mono text-sm">payguard-dev</code>), Secret Scope &amp; ODBC 18 Init Script</h4>
+                </div>
+              </div>
+              <span class="text-xs font-mono text-slate-400">Scope: payguard-sc-dev</span>
+            </div>
+            <div class="p-5 sm:p-6 space-y-4 text-sm text-slate-300">
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                <div class="p-3.5 rounded-xl bg-slate-950 border border-slate-800 space-y-1">
+                  <div class="font-bold text-white">Cluster Specifications (<code class="text-emerald-300">payguard-dev</code>)</div>
+                  <div class="font-mono text-slate-400">• Node Type: <span class="text-slate-200">Standard_D4ds_v4 (Single Node)</span></div>
+                  <div class="font-mono text-slate-400">• Runtime: <span class="text-slate-200">18.x-scala2.13 (18.3.11)</span></div>
+                  <div class="font-mono text-slate-400">• Access Mode: <span class="text-slate-200">SINGLE_USER (dataengprepnew@outlook.com)</span></div>
+                  <div class="font-mono text-slate-400">• Auto-Termination: <span class="text-slate-200">20 minutes</span></div>
+                </div>
+                <div class="p-3.5 rounded-xl bg-slate-950 border border-slate-800 space-y-1">
+                  <div class="font-bold text-white">Secret Scope, Spark Conf &amp; Libraries</div>
+                  <div class="font-mono text-slate-400">• Secret Scope: <span class="text-emerald-300">payguard-sc-dev</span> → <span class="text-slate-200">kv-payguard-01</span></div>
+                  <div class="font-mono text-slate-400">• Spark Conf: <span class="text-indigo-300 break-all">fs.azure.account.key.adlspayguard01.dfs.core.windows.net {{secrets/payguard-sc-dev/adls-gen2-key}}</span></div>
+                  <div class="font-mono text-slate-400">• PyPI Libraries: <span class="text-amber-300">pyodbc</span>, <span class="text-amber-300">faker</span></div>
+                </div>
+              </div>
+
+              <div class="rounded-xl bg-slate-950 border border-slate-800 overflow-hidden">
+                <div class="px-4 py-2 bg-slate-900/90 border-b border-slate-800 flex items-center justify-between">
+                  <span class="text-xs font-mono text-slate-400">Bash Init Script — /Users/dataengprepnew@outlook.com/install_msodbcsql18.sh</span>
+                  <button type="button" class="copy-btn px-2.5 py-1 rounded-md text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 transition">Copy</button>
+                </div>
+                <pre class="p-4 text-xs font-mono text-slate-200 overflow-x-auto"><code>#!/bin/bash
+# Cluster-scoped init script: installs Microsoft ODBC Driver 18 for SQL Server (Ubuntu 24.04)
+set -euxo pipefail
+
+export DEBIAN_FRONTEND=noninteractive
+
+curl -sSL -o /tmp/packages-microsoft-prod.deb https://packages.microsoft.com/config/ubuntu/24.04/packages-microsoft-prod.deb
+dpkg -i /tmp/packages-microsoft-prod.deb
+rm -f /tmp/packages-microsoft-prod.deb
+
+apt-get update
+ACCEPT_EULA=Y apt-get install -y msodbcsql18 unixodbc-dev</code></pre>
+              </div>
+            </div>
+          </article>
+
+          <!-- STEP 8 -->
+          <article id="step-8" class="step-card rounded-2xl bg-slate-900/80 border border-slate-800 overflow-hidden" data-step="8" data-phase="2" data-title="Step 8: Unity Catalog External Location (payguard-external-location)">
+            <div class="p-5 sm:p-6 border-b border-slate-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div class="flex items-start gap-3.5">
+                <input type="checkbox" class="step-checkbox mt-1 w-5 h-5 rounded border-slate-600 bg-slate-950 text-emerald-500 focus:ring-emerald-500 cursor-pointer" data-step-id="8" />
+                <div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-xs font-mono font-bold text-indigo-400">STEP 08</span>
+                    <span class="text-xs px-2 py-0.5 rounded bg-teal-500/10 text-teal-300 font-mono">Catalog: adb_payguard_dev • File Events Enabled</span>
+                  </div>
+                  <h4 class="text-base sm:text-lg font-bold text-white mt-0.5">Unity Catalog External Location (<code class="text-emerald-300 font-mono text-sm">payguard-external-location</code>)</h4>
+                </div>
+              </div>
+              <span class="text-xs font-mono text-slate-400">abfss://secondary-storage@adlspayguard01...</span>
+            </div>
+            <div class="p-5 sm:p-6 space-y-4 text-sm text-slate-300">
+              <p>In Databricks <strong>Catalog Explorer → External Data → External Locations</strong>, register <code class="text-emerald-300 font-mono text-xs bg-slate-950 px-1.5 py-0.5 rounded">payguard-external-location</code> bound to Storage Credential <code class="font-mono text-xs text-indigo-300">payguard-external-location_azuremanagedidentity_1797230785152</code> (backed by <code class="font-mono text-xs">access-connector-payguard-databricks</code>). Enable <strong>File Events</strong> so Auto Loader and Lakeflow File Arrival Triggers operate natively.</p>
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs font-mono">
+                <div class="p-3 rounded-xl bg-slate-950 border border-slate-800">
+                  <div class="text-slate-400">External Location</div>
+                  <div class="text-emerald-400 font-semibold mt-1">payguard-external-location</div>
+                </div>
+                <div class="p-3 rounded-xl bg-slate-950 border border-slate-800">
+                  <div class="text-slate-400">Target URL</div>
+                  <div class="text-slate-200 mt-1 break-all">abfss://secondary-storage@adlspayguard01.dfs.core.windows.net/</div>
+                </div>
+                <div class="p-3 rounded-xl bg-slate-950 border border-slate-800">
+                  <div class="text-slate-400">File Events</div>
+                  <div class="text-emerald-400 font-semibold mt-1">Enabled</div>
+                </div>
+                <div class="p-3 rounded-xl bg-slate-950 border border-slate-800">
+                  <div class="text-slate-400">Default Catalog</div>
+                  <div class="text-indigo-300 font-semibold mt-1">adb_payguard_dev</div>
+                </div>
+              </div>
+            </div>
+          </article>
+
+          <!-- STEP 9 -->
+          <article id="step-9" class="step-card rounded-2xl bg-slate-900/80 border border-slate-800 overflow-hidden" data-step="9" data-phase="2" data-title="Step 9: Synthetic Payment & Cut-Off Data Simulator (generate_adls_1hr.py)">
+            <div class="p-5 sm:p-6 border-b border-slate-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div class="flex items-start gap-3.5">
+                <input type="checkbox" class="step-checkbox mt-1 w-5 h-5 rounded border-slate-600 bg-slate-950 text-emerald-500 focus:ring-emerald-500 cursor-pointer" data-step-id="9" />
+                <div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-xs font-mono font-bold text-indigo-400">STEP 09</span>
+                    <span class="text-xs px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-300 font-mono">Python • pyodbc + Faker</span>
+                  </div>
+                  <h4 class="text-base sm:text-lg font-bold text-white mt-0.5">Synthetic Payment &amp; Cut-Off Data Simulator (<code class="text-emerald-300 font-mono text-sm">01_generate_data</code>)</h4>
+                </div>
+              </div>
+              <span class="text-xs font-mono text-slate-400">Dual-Write: ADLS JSON + Azure SQL</span>
+            </div>
+            <div class="p-5 sm:p-6 space-y-4 text-sm text-slate-300">
+              <p>Run the 1-hour FinTech event generator in Databricks to emit realistic Indian payment authorizations to <code class="font-mono text-xs text-sky-300">landing/stream_landing/</code> while inserting matching partner bank clearing rows into <code class="font-mono text-xs text-blue-300">dbo.partner_bank_clearing</code>:</p>
+              <ul class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-slate-300">
+                <li class="p-2.5 rounded-lg bg-slate-950 border border-slate-800">• <strong class="text-amber-300">3% Retry Duplicates:</strong> Emitted to ADLS JSON only (SQL remains 100% unique).</li>
+                <li class="p-2.5 rounded-lg bg-slate-950 border border-slate-800">• <strong class="text-rose-300">Batch 2 Short-Settlement:</strong> Subtracts <code class="font-mono">₹25.00</code> on <code class="font-mono">idx == 0</code> to test break detection.</li>
+                <li class="p-2.5 rounded-lg bg-slate-950 border border-slate-800">• <strong class="text-purple-300">Batch 3 Fraud Burst:</strong> Emits 5 rapid <code class="font-mono">₹49,999.00</code> UPI transactions on <code class="font-mono">MERC_IND_005</code>.</li>
+                <li class="p-2.5 rounded-lg bg-slate-950 border border-slate-800">• <strong class="text-emerald-300">Cut-Off Rollover:</strong> Min 0–45 = <code class="font-mono">T+1</code>; Min 46–60 = <code class="font-mono">+24h (T+2)</code>.</li>
+              </ul>
+              <div class="rounded-xl bg-slate-950 border border-slate-800 overflow-hidden">
+                <div class="px-4 py-2 bg-slate-900/90 border-b border-slate-800 flex items-center justify-between">
+                  <span class="text-xs font-mono text-slate-400">Python — generate_adls_1hr.py (Complete Simulator)</span>
+                  <button type="button" class="copy-btn px-2.5 py-1 rounded-md text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 transition">Copy</button>
+                </div>
+                <pre class="p-4 text-xs font-mono text-slate-200 overflow-x-auto max-h-[420px]"><code>import json
+import random
+import time
+import uuid
+from datetime import datetime, timedelta, timezone
+import pyodbc
+from faker import Faker
+
+fake = Faker("en_IN")
+
+# --- CONFIGURATION ---
+STORAGE_ACCOUNT = "adlspayguard01"
+CONTAINER_NAME = "landing"  # Matches your ADLS landing container
+LANDING_FOLDER = "stream_landing"
+BASE_ABFSS_PATH = f"abfss://{CONTAINER_NAME}@{STORAGE_ACCOUNT}.dfs.core.windows.net/{LANDING_FOLDER}"
+
+SQL_SERVER = dbutils.secrets.get(scope="payguard-sc-dev", key="sql-server")
+SQL_DB = dbutils.secrets.get(scope="payguard-sc-dev", key="sqldb")
+SQL_USER = dbutils.secrets.get(scope="payguard-sc-dev", key="sql-user")
+SQL_PASS = dbutils.secrets.get(scope="payguard-sc-dev", key="sql-password")
+
+RUN_DURATION_SECONDS = 3600   # 1 hour simulation
+CUTOFF_MINUTE = 45            # Min 0-45 = Pre-Cut-Off (T+1), Min 46-60 = Post-Cut-Off (T+2)
+MIN_SLEEP_SECONDS = 30
+MAX_SLEEP_SECONDS = 180
+# ---------------------
+
+MERCHANT_IDS = ["MERC_IND_001", "MERC_IND_002", "MERC_IND_003", "MERC_IND_004", "MERC_IND_005"]
+PAYMENT_METHODS = ["UPI", "CREDIT_CARD", "DEBIT_CARD", "NET_BANKING"]
+PARTNER_BANKS = ["HDFC", "ICICI", "SBIN", "AXIS", "KOTAK"]
+
+
+def get_sql_conn():
+    return pyodbc.connect(
+        "Driver={ODBC Driver 18 for SQL Server};"
+        f"Server=tcp:{SQL_SERVER},1433;Database={SQL_DB};"
+        f"Uid={SQL_USER};Pwd={SQL_PASS};Encrypt=yes;TrustServerCertificate=no;Connection Timeout=120;",
+        timeout=120,
+    )
+
+
+def build_batch(batch_num: int):
+    records = []
+    for _ in range(random.randint(15, 35)):
+        tx_id = str(uuid.uuid4())
+        method = random.choice(PAYMENT_METHODS)
+        amount = round(random.uniform(100.0, 12000.0), 2)
+        event = {
+            "transaction_id": tx_id,
+            "merchant_id": random.choice(MERCHANT_IDS),
+            "payment_method": method,
+            "payment_status": "AUTHORIZED",
+            "auth_amount": amount,
+            "currency": "INR",
+            "customer_phone": fake.phone_number()[-10:],
+            "upi_id": f"{fake.user_name()}@okicici" if method == "UPI" else None,
+            "card_last_four": str(random.randint(1000, 9999)) if method != "UPI" else None,
+            "client_ip": fake.ipv4(),
+            "event_timestamp": datetime.now(timezone.utc).isoformat(),
+        }
+        records.append(event)
+        # 3% network retry duplicate (emitted to ADLS only; bank SQL stays unique)
+        if random.random() < 0.03:
+            records.append(event)
+
+    # Batch 3: Inject 5 rapid ₹49,999 transactions to trigger sliding-window fraud alert
+    if batch_num == 3:
+        for _ in range(5):
+            records.append({
+                "transaction_id": str(uuid.uuid4()),
+                "merchant_id": "MERC_IND_005",
+                "payment_method": "UPI",
+                "payment_status": "AUTHORIZED",
+                "auth_amount": 49999.00,
+                "currency": "INR",
+                "customer_phone": "9876543210",
+                "upi_id": "velocity.burst@okaxis",
+                "card_last_four": None,
+                "client_ip": fake.ipv4(),
+                "event_timestamp": datetime.now(timezone.utc).isoformat(),
+            })
+    return records
+
+
+def main():
+    start_time = time.time()
+    end_time = start_time + RUN_DURATION_SECONDS
+    batch_num = 0
+    sql_conn = get_sql_conn()
+    cursor = sql_conn.cursor()
+
+    insert_sql = """
+    INSERT INTO dbo.partner_bank_clearing (
+        clearing_record_id, transaction_id, bank_reference_number,
+        partner_bank_code, clearing_amount, interchange_fee,
+        net_clearing_amount, clearing_status, settlement_cycle_date,
+        cutoff_batch_tag, expected_settlement_cycle, clearing_received_timestamp
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, 'CLEARED', ?, ?, ?, ?);
+    """
+
+    print("Starting 1-hour PayGuard ADLS + Cut-Off Bank Simulator...")
+    try:
+        while time.time() < end_time:
+            batch_num += 1
+            elapsed_mins = (time.time() - start_time) / 60.0
+            events = build_batch(batch_num)
+
+            # 1. Write 100% of events to ADLS Gen2 using cluster Spark config via dbutils.fs.put
+            ts_tag = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
+            file_name = f"auth_{ts_tag}_{uuid.uuid4().hex[:6]}.json"
+            full_abfss_path = f"{BASE_ABFSS_PATH}/{file_name}"
+            ndjson_body = "\n".join(json.dumps(e) for e in events)
+            dbutils.fs.put(full_abfss_path, ndjson_body, overwrite=True)
+
+            # 2. Write 100% unique transactions to Azure SQL with Cut-Off Rollover Tagging
+            seen_ids = set()
+            now_utc = datetime.now(timezone.utc)
+            is_pre_cutoff = elapsed_mins <= CUTOFF_MINUTE
+
+            for idx, e in enumerate(events):
+                if e["transaction_id"] in seen_ids:
+                    continue
+                seen_ids.add(e["transaction_id"])
+
+                # Inject 1 deliberate ₹25.00 amount mismatch on Batch 2 for break testing
+                cleared_amt = round(e["auth_amount"] - 25.00, 2) if (batch_num == 2 and idx == 0) else e["auth_amount"]
+                interchange = round(cleared_amt * 0.0075, 2)
+                net_amt = round(cleared_amt - interchange, 2)
+
+                if is_pre_cutoff:
+                    clearing_ts = now_utc
+                    cycle_date = (now_utc + timedelta(days=1)).date()
+                    batch_tag = "BATCH_1_PRE_CUTOFF"
+                    exp_cycle = "T+1"
+                else:
+                    # Post-cutoff rows arrive +24h later so T+1 ADF run leaves them pending until T+2
+                    clearing_ts = now_utc + timedelta(hours=24)
+                    cycle_date = (now_utc + timedelta(days=2)).date()
+                    batch_tag = "BATCH_2_POST_CUTOFF"
+                    exp_cycle = "T+2"
+
+                cursor.execute(
+                    insert_sql,
+                    f"CLR_{uuid.uuid4().hex[:24]}",
+                    e["transaction_id"],
+                    f"BRN{random.randint(1000000000, 9999999999)}",
+                    random.choice(PARTNER_BANKS),
+                    cleared_amt,
+                    interchange,
+                    net_amt,
+                    cycle_date,
+                    batch_tag,
+                    exp_cycle,
+                    clearing_ts.replace(tzinfo=None),
+                )
+            sql_conn.commit()
+
+            print(f"[Batch #{batch_num} | {batch_tag}] Wrote {file_name} ({len(events)} raw events, {len(seen_ids)} unique bank rows)")
+            if time.time() >= end_time:
+                break
+            time.sleep(random.randint(MIN_SLEEP_SECONDS, MAX_SLEEP_SECONDS))
+    finally:
+        cursor.close()
+        sql_conn.close()
+
+
+if __name__ == "__main__":
+    main()</code></pre>
+              </div>
+            </div>
+          </article>
+
+          <!-- =====================================================================
+               PHASE 3: BRONZE & SILVER TRACK A (PAYMENT AUTHORIZATIONS)
+               ===================================================================== -->
+          <div class="phase-header flex items-center gap-3 pt-4" data-phase-group="3">
+            <span class="px-3 py-1 rounded-lg text-xs font-bold uppercase tracking-wider bg-amber-500/10 text-amber-400 border border-amber-500/20">Phase 3</span>
+            <h3 class="text-lg font-bold text-white">Bronze &amp; Silver Track A (Payment Authorizations)</h3>
+          </div>
+
+          <!-- STEP 10 -->
+          <article id="step-10" class="step-card rounded-2xl bg-slate-900/80 border border-slate-800 overflow-hidden" data-step="10" data-phase="3" data-title="Step 10: Bronze Auto Loader Ingestion (02_bronze_autoloader)">
+            <div class="p-5 sm:p-6 border-b border-slate-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div class="flex items-start gap-3.5">
+                <input type="checkbox" class="step-checkbox mt-1 w-5 h-5 rounded border-slate-600 bg-slate-950 text-emerald-500 focus:ring-emerald-500 cursor-pointer" data-step-id="10" />
+                <div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-xs font-mono font-bold text-indigo-400">STEP 10</span>
+                    <span class="text-xs px-2 py-0.5 rounded bg-amber-500/10 text-amber-300 font-mono">Verified: 247 Raw Rows (8 JSON Files)</span>
+                  </div>
+                  <h4 class="text-base sm:text-lg font-bold text-white mt-0.5">Bronze Auto Loader Ingestion (<code class="text-emerald-300 font-mono text-sm">02_bronze_autoloader</code>)</h4>
+                </div>
+              </div>
+              <span class="text-xs font-mono text-slate-400">payguard_fintech_bronze.payment_auth_events</span>
+            </div>
+            <div class="p-5 sm:p-6 space-y-4 text-sm text-slate-300">
+              <p>Creates schema <code class="font-mono text-xs text-amber-300">payguard_fintech_bronze</code> inside <code class="font-mono text-xs">adb_payguard_dev</code> and registers <code class="font-mono text-xs text-emerald-300">payment_auth_events</code> as an <strong>EXTERNAL</strong> Delta table at <code class="font-mono text-xs">secondary-storage/bronze/payment_auth_events</code>. Uses Auto Loader (<code class="font-mono text-xs">cloudFiles</code>) with <code class="font-mono text-xs">trigger(availableNow=True)</code> to ingest all 8 raw JSON files into <strong>247 raw rows</strong> (238 unique + 9 duplicate network retries).</p>
+              <div class="rounded-xl bg-slate-950 border border-slate-800 overflow-hidden">
+                <div class="px-4 py-2 bg-slate-900/90 border-b border-slate-800 flex items-center justify-between">
+                  <span class="text-xs font-mono text-slate-400">PySpark — /Workspace/Users/dataengprepnew@outlook.com/payguard/02_bronze_autoloader</span>
+                  <button type="button" class="copy-btn px-2.5 py-1 rounded-md text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 transition">Copy</button>
+                </div>
+                <pre class="p-4 text-xs font-mono text-slate-200 overflow-x-auto max-h-[380px]"><code># 01_bronze_autoloader: Ingest raw JSON payment events -> Unity Catalog External Bronze Table
+from pyspark.sql.functions import current_timestamp, col
+
+landing_path = "abfss://landing@adlspayguard01.dfs.core.windows.net/stream_landing/"
+bronze_base = "abfss://secondary-storage@adlspayguard01.dfs.core.windows.net/bronze"
+
+table_path = f"{bronze_base}/payment_auth_events"
+checkpoint_path = f"{bronze_base}/_checkpoints/payment_auth_events"
+schema_path = f"{bronze_base}/_schemas/payment_auth_events"
+
+# 1. Use your existing default catalog (no new catalog created) and create the Bronze schema
+active_catalog = spark.sql("SELECT current_catalog()").first()[0]
+print(f"Using existing catalog: {active_catalog}")
+
+spark.sql("CREATE SCHEMA IF NOT EXISTS payguard_fintech_bronze")
+
+# 2. Pre-register the EXTERNAL Delta table in Unity Catalog (auto-creates bronze/payment_auth_events folder)
+spark.sql(f"""
+    CREATE TABLE IF NOT EXISTS payguard_fintech_bronze.payment_auth_events (
+        transaction_id STRING,
+        merchant_id STRING,
+        payment_method STRING,
+        payment_status STRING,
+        auth_amount DOUBLE,
+        currency STRING,
+        customer_phone STRING,
+        upi_id STRING,
+        card_last_four STRING,
+        client_ip STRING,
+        event_timestamp STRING,
+        _ingested_at TIMESTAMP,
+        _source_file STRING
+    )
+    USING DELTA
+    LOCATION '{table_path}'
+""")
+
+# 3. Stream raw JSON files from landing -> External Bronze Delta Table
+raw_stream = (
+    spark.readStream
+    .format("cloudFiles")
+    .option("cloudFiles.format", "json")
+    .option("cloudFiles.schemaLocation", schema_path)
+    .option("cloudFiles.inferColumnTypes", "true")
+    .load(landing_path)
+    .withColumn("_ingested_at", current_timestamp())
+    .withColumn("_source_file", col("_metadata.file_path"))
+)
+
+query = (
+    raw_stream.writeStream
+    .format("delta")
+    .outputMode("append")
+    .option("checkpointLocation", checkpoint_path)
+    .option("mergeSchema", "true")
+    .trigger(availableNow=True)
+    .toTable("payguard_fintech_bronze.payment_auth_events")
+)
+
+query.awaitTermination()
+
+# 4. Verify row count &amp; confirm table type is EXTERNAL
+display(spark.sql("SELECT COUNT(*) AS bronze_row_count FROM payguard_fintech_bronze.payment_auth_events"))
+display(spark.sql("DESCRIBE EXTENDED payguard_fintech_bronze.payment_auth_events"))</code></pre>
+              </div>
+            </div>
+          </article>
+
+          <!-- STEP 11 -->
+          <article id="step-11" class="step-card rounded-2xl bg-slate-900/80 border border-slate-800 overflow-hidden" data-step="11" data-phase="3" data-title="Step 11: Silver Track A Cleansing & Deduplication (03_A_silver_cleansing)">
+            <div class="p-5 sm:p-6 border-b border-slate-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div class="flex items-start gap-3.5">
+                <input type="checkbox" class="step-checkbox mt-1 w-5 h-5 rounded border-slate-600 bg-slate-950 text-emerald-500 focus:ring-emerald-500 cursor-pointer" data-step-id="11" />
+                <div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-xs font-mono font-bold text-indigo-400">STEP 11</span>
+                    <span class="text-xs px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-300 font-mono">Verified: 247 Bronze → 238 Unique Silver</span>
+                  </div>
+                  <h4 class="text-base sm:text-lg font-bold text-white mt-0.5">Silver Track A Cleansing &amp; Deduplication (<code class="text-emerald-300 font-mono text-sm">03_A_silver_cleansing</code>)</h4>
+                </div>
+              </div>
+              <span class="text-xs font-mono text-slate-400">payguard_fintech_silver.fact_payment_authorizations</span>
+            </div>
+            <div class="p-5 sm:p-6 space-y-4 text-sm text-slate-300">
+              <p>Standardizes timestamps, derives partition column <code class="font-mono text-xs text-indigo-300">event_date</code>, strips the 9 duplicate network retry rows via <code class="font-mono text-xs">Window.partitionBy("transaction_id").orderBy(col("_ingested_at").asc())</code> (<code class="font-mono text-xs">_rn == 1</code>), and executes an idempotent Delta <code class="font-mono text-xs">MERGE</code> into <code class="font-mono text-xs text-emerald-300">payguard_fintech_silver.fact_payment_authorizations</code>.</p>
+              <div class="rounded-xl bg-slate-950 border border-slate-800 overflow-hidden">
+                <div class="px-4 py-2 bg-slate-900/90 border-b border-slate-800 flex items-center justify-between">
+                  <span class="text-xs font-mono text-slate-400">PySpark — /Workspace/Users/dataengprepnew@outlook.com/payguard/03_A_silver_cleansing</span>
+                  <button type="button" class="copy-btn px-2.5 py-1 rounded-md text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 transition">Copy</button>
+                </div>
+                <pre class="p-4 text-xs font-mono text-slate-200 overflow-x-auto max-h-[380px]"><code># 02_silver_cleansing: Deduplicate &amp; Standardize Payment Authorizations -> External Silver Table
+from delta.tables import DeltaTable
+from pyspark.sql.functions import col, current_timestamp, row_number, to_date, to_timestamp
+from pyspark.sql.window import Window
+
+silver_base = "abfss://secondary-storage@adlspayguard01.dfs.core.windows.net/silver"
+silver_table_path = f"{silver_base}/fact_payment_authorizations"
+
+# 1. Create Silver schema inside existing catalog (adb_payguard_dev)
+spark.sql("CREATE SCHEMA IF NOT EXISTS payguard_fintech_silver")
+
+# 2. Pre-register EXTERNAL Silver Delta table
+spark.sql(f"""
+    CREATE TABLE IF NOT EXISTS payguard_fintech_silver.fact_payment_authorizations (
+        transaction_id STRING,
+        merchant_id STRING,
+        payment_method STRING,
+        payment_status STRING,
+        auth_amount DOUBLE,
+        currency STRING,
+        customer_phone STRING,
+        upi_id STRING,
+        card_last_four STRING,
+        client_ip STRING,
+        event_timestamp TIMESTAMP,
+        event_date DATE,
+        _source_file STRING,
+        _silver_processed_at TIMESTAMP
+    )
+    USING DELTA
+    PARTITIONED BY (event_date)
+    LOCATION '{silver_table_path}'
+""")
+
+# 3. Read Bronze, enforce data quality rules, and deduplicate network retries on transaction_id
+bronze_df = spark.table("payguard_fintech_bronze.payment_auth_events")
+
+dedup_window = Window.partitionBy("transaction_id").orderBy(col("_ingested_at").asc())
+
+clean_auth_df = (
+    bronze_df
+    .filter(col("transaction_id").isNotNull() &amp; (col("auth_amount") > 0))
+    .withColumn("event_timestamp", to_timestamp(col("event_timestamp")))
+    .withColumn("event_date", to_date(col("event_timestamp")))
+    .withColumn("_rn", row_number().over(dedup_window))
+    .filter(col("_rn") == 1)
+    .drop("_rn", "_ingested_at", "_rescued_data")
+    .withColumn("_silver_processed_at", current_timestamp())
+)
+
+# 4. Idempotent Delta MERGE into External Silver Table
+silver_target = DeltaTable.forName(spark, "payguard_fintech_silver.fact_payment_authorizations")
+
+(
+    silver_target.alias("t")
+    .merge(clean_auth_df.alias("s"), "t.transaction_id = s.transaction_id")
+    .whenNotMatchedInsertAll()
+    .execute()
+)
+
+# 5. Verify deduplication (247 Bronze -> 238 unique Silver rows) &amp; EXTERNAL status
+display(spark.sql("""
+    SELECT 
+        (SELECT COUNT(*) FROM payguard_fintech_bronze.payment_auth_events) AS bronze_raw_rows,
+        (SELECT COUNT(*) FROM payguard_fintech_silver.fact_payment_authorizations) AS silver_unique_rows
+"""))
+display(spark.sql("DESCRIBE EXTENDED payguard_fintech_silver.fact_payment_authorizations"))</code></pre>
+              </div>
+            </div>
+          </article>
+
+          <!-- =====================================================================
+               PHASE 4: AZURE DATA FACTORY DYNAMIC CUT-OFF PIPELINE
+               ===================================================================== -->
+          <div class="phase-header flex items-center gap-3 pt-4" data-phase-group="4">
+            <span class="px-3 py-1 rounded-lg text-xs font-bold uppercase tracking-wider bg-purple-500/10 text-purple-400 border border-purple-500/20">Phase 4</span>
+            <h3 class="text-lg font-bold text-white">Azure Data Factory Dynamic Cut-Off Pipeline</h3>
+          </div>
+
+          <!-- STEP 12 -->
+          <article id="step-12" class="step-card rounded-2xl bg-slate-900/80 border border-slate-800 overflow-hidden" data-step="12" data-phase="4" data-title="Step 12: ADF Watermark & Cut-Off Pipeline (pl_ingest_sql_to_bronze)">
+            <div class="p-5 sm:p-6 border-b border-slate-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div class="flex items-start gap-3.5">
+                <input type="checkbox" class="step-checkbox mt-1 w-5 h-5 rounded border-slate-600 bg-slate-950 text-emerald-500 focus:ring-emerald-500 cursor-pointer" data-step-id="12" />
+                <div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-xs font-mono font-bold text-indigo-400">STEP 12</span>
+                    <span class="text-xs px-2 py-0.5 rounded bg-purple-500/10 text-purple-300 font-mono">adf-payguard-dev • Parameter: p_cutoff_minutes_ago = 5</span>
+                  </div>
+                  <h4 class="text-base sm:text-lg font-bold text-white mt-0.5">ADF Dynamic Watermark &amp; Cut-Off Pipeline (<code class="text-emerald-300 font-mono text-sm">pl_ingest_sql_to_bronze</code>)</h4>
+                </div>
+              </div>
+              <span class="text-xs font-mono text-slate-400">ParquetSink → landing/sql_incremental/</span>
+            </div>
+            <div class="p-5 sm:p-6 space-y-4 text-sm text-slate-300">
+              <p>Configure <code class="font-mono text-xs text-purple-300">adf-payguard-dev</code> with Linked Service <code class="font-mono text-xs">ls_azuresql_payguard</code> (authenticating via <code class="font-mono text-xs">kv-payguard-01</code>), source dataset <code class="font-mono text-xs">ds_azuresql_payguard</code>, and sink Parquet dataset <code class="font-mono text-xs text-sky-300">ds_adlspayguard01_landing_bank_data</code> targeting <code class="font-mono text-xs">landing/sql_incremental/partner_bank_clearing/</code>.</p>
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+                <div class="p-3 rounded-xl bg-slate-950 border border-slate-800">
+                  <div class="text-purple-400 font-bold font-mono">1. Lookup_Old_Watermark</div>
+                  <div class="text-slate-400 mt-1">Reads <code class="text-slate-200">last_watermark_value</code> from <code class="text-slate-200">dbo.etl_watermarks</code>.</div>
+                </div>
+                <div class="p-3 rounded-xl bg-slate-950 border border-slate-800">
+                  <div class="text-purple-400 font-bold font-mono">2. Lookup_Dynamic_Cutoff_Bound</div>
+                  <div class="text-slate-400 mt-1">Computes <code class="text-slate-200">MAX(clearing_received_timestamp)</code> up to <code class="text-emerald-300">DATEADD(MINUTE, -p_cutoff_minutes_ago, GETUTCDATE())</code>.</div>
+                </div>
+                <div class="p-3 rounded-xl bg-slate-950 border border-slate-800">
+                  <div class="text-purple-400 font-bold font-mono">3. Copy_Bank_Clearing_To_ADLS</div>
+                  <div class="text-slate-400 mt-1">Extracts bounded rows into Parquet in <code class="text-slate-200">landing/sql_incremental/partner_bank_clearing/</code>.</div>
+                </div>
+                <div class="p-3 rounded-xl bg-slate-950 border border-slate-800">
+                  <div class="text-purple-400 font-bold font-mono">4. Update_Watermark</div>
+                  <div class="text-slate-400 mt-1">Executes <code class="text-slate-200">[dbo].[usp_update_watermark]</code> with <code class="text-slate-200">new_watermark_value</code>.</div>
+                </div>
+              </div>
+              <div class="rounded-xl bg-slate-950 border border-slate-800 overflow-hidden">
+                <div class="px-4 py-2 bg-slate-900/90 border-b border-slate-800 flex items-center justify-between">
+                  <span class="text-xs font-mono text-slate-400">ADF Pipeline JSON — pl_ingest_sql_to_bronze</span>
+                  <button type="button" class="copy-btn px-2.5 py-1 rounded-md text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 transition">Copy</button>
+                </div>
+                <pre class="p-4 text-xs font-mono text-slate-200 overflow-x-auto max-h-[380px]"><code>{
+    "name": "pl_ingest_sql_to_bronze",
+    "properties": {
+        "activities": [
+            {
+                "name": "Lookup_Old_Watermark",
+                "type": "Lookup",
+                "dependsOn": [],
+                "policy": {
+                    "timeout": "0.12:00:00",
+                    "retry": 0,
+                    "retryIntervalInSeconds": 30,
+                    "secureOutput": false,
+                    "secureInput": false
+                },
+                "userProperties": [],
+                "typeProperties": {
+                    "source": {
+                        "type": "AzureSqlSource",
+                        "sqlReaderQuery": {
+                            "value": "SELECT last_watermark_value\nFROM dbo.etl_watermarks\nWHERE table_name = 'dbo.partner_bank_clearing'",
+                            "type": "Expression"
+                        },
+                        "queryTimeout": "02:00:00",
+                        "partitionOption": "None"
+                    },
+                    "dataset": {
+                        "referenceName": "ds_azuresql_payguard",
+                        "type": "DatasetReference"
+                    }
+                }
+            },
+            {
+                "name": "Lookup_Dynamic_Cutoff_Bound",
+                "type": "Lookup",
+                "dependsOn": [
+                    {
+                        "activity": "Lookup_Old_Watermark",
+                        "dependencyConditions": [
+                            "Succeeded"
+                        ]
+                    }
+                ],
+                "policy": {
+                    "timeout": "0.12:00:00",
+                    "retry": 0,
+                    "retryIntervalInSeconds": 30,
+                    "secureOutput": false,
+                    "secureInput": false
+                },
+                "userProperties": [],
+                "typeProperties": {
+                    "source": {
+                        "type": "AzureSqlSource",
+                        "sqlReaderQuery": {
+                            "value": "@concat(\n  'SELECT COALESCE(MAX(clearing_received_timestamp), ''',\n  activity('Lookup_Old_Watermark').output.firstRow.last_watermark_value,\n  ''') AS new_watermark_value FROM dbo.partner_bank_clearing WHERE clearing_received_timestamp > ''',\n  activity('Lookup_Old_Watermark').output.firstRow.last_watermark_value,\n  ''' AND clearing_received_timestamp &lt;= DATEADD(MINUTE, -',\n  string(pipeline().parameters.p_cutoff_minutes_ago),\n  ', GETUTCDATE())'\n)",
+                            "type": "Expression"
+                        },
+                        "queryTimeout": "02:00:00",
+                        "partitionOption": "None"
+                    },
+                    "dataset": {
+                        "referenceName": "ds_azuresql_payguard",
+                        "type": "DatasetReference"
+                    }
+                }
+            },
+            {
+                "name": "Copy_Bank_Clearing_To_ADLS",
+                "type": "Copy",
+                "dependsOn": [
+                    {
+                        "activity": "Lookup_Dynamic_Cutoff_Bound",
+                        "dependencyConditions": [
+                            "Succeeded"
+                        ]
+                    }
+                ],
+                "policy": {
+                    "timeout": "0.12:00:00",
+                    "retry": 0,
+                    "retryIntervalInSeconds": 30,
+                    "secureOutput": false,
+                    "secureInput": false
+                },
+                "userProperties": [],
+                "typeProperties": {
+                    "source": {
+                        "type": "AzureSqlSource",
+                        "sqlReaderQuery": {
+                            "value": "@concat(\n  'SELECT * FROM dbo.partner_bank_clearing WHERE clearing_received_timestamp > ''',\n  activity('Lookup_Old_Watermark').output.firstRow.last_watermark_value,\n  ''' AND clearing_received_timestamp &lt;= ''',\n  activity('Lookup_Dynamic_Cutoff_Bound').output.firstRow.new_watermark_value,\n  ''''\n)",
+                            "type": "Expression"
+                        },
+                        "queryTimeout": "02:00:00",
+                        "partitionOption": "None"
+                    },
+                    "sink": {
+                        "type": "ParquetSink",
+                        "storeSettings": {
+                            "type": "AzureBlobFSWriteSettings"
+                        },
+                        "formatSettings": {
+                            "type": "ParquetWriteSettings"
+                        }
+                    },
+                    "enableStaging": false,
+                    "translator": {
+                        "type": "TabularTranslator",
+                        "typeConversion": true,
+                        "typeConversionSettings": {
+                            "allowDataTruncation": true,
+                            "treatBooleanAsNumber": false
+                        }
+                    }
+                },
+                "inputs": [
+                    {
+                        "referenceName": "ds_azuresql_payguard",
+                        "type": "DatasetReference"
+                    }
+                ],
+                "outputs": [
+                    {
+                        "referenceName": "ds_adlspayguard01_landing_bank_data",
+                        "type": "DatasetReference"
+                    }
+                ]
+            },
+            {
+                "name": "Update_Watermark",
+                "type": "SqlServerStoredProcedure",
+                "dependsOn": [
+                    {
+                        "activity": "Copy_Bank_Clearing_To_ADLS",
+                        "dependencyConditions": [
+                            "Succeeded"
+                        ]
+                    }
+                ],
+                "policy": {
+                    "timeout": "0.12:00:00",
+                    "retry": 0,
+                    "retryIntervalInSeconds": 30,
+                    "secureOutput": false,
+                    "secureInput": false
+                },
+                "userProperties": [],
+                "typeProperties": {
+                    "storedProcedureName": "[dbo].[usp_update_watermark]",
+                    "storedProcedureParameters": {
+                        "table_name": {
+                            "value": "dbo.partner_bank_clearing",
+                            "type": "String"
+                        },
+                        "new_watermark": {
+                            "value": {
+                                "value": "@activity('Lookup_Dynamic_Cutoff_Bound').output.firstRow.new_watermark_value",
+                                "type": "Expression"
+                            },
+                            "type": "Datetime"
+                        }
+                    }
+                },
+                "linkedServiceName": {
+                    "referenceName": "ls_azuresql_payguard",
+                    "type": "LinkedServiceReference"
+                }
+            }
+        ],
+        "parameters": {
+            "p_cutoff_minutes_ago": {
+                "type": "int",
+                "defaultValue": 5
+            }
+        },
+        "annotations": [],
+        "lastPublishTime": "2026-12-15T04:26:55Z"
+    },
+    "type": "Microsoft.DataFactory/factories/pipelines"
+}</code></pre>
+              </div>
+            </div>
+          </article>
+
+          <!-- =====================================================================
+               PHASE 5: SILVER TRACK B & GOLD RECONCILIATION
+               ===================================================================== -->
+          <div class="phase-header flex items-center gap-3 pt-4" data-phase-group="5">
+            <span class="px-3 py-1 rounded-lg text-xs font-bold uppercase tracking-wider bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">Phase 5</span>
+            <h3 class="text-lg font-bold text-white">Silver Track B &amp; Gold Two-Way Reconciliation Engine</h3>
+          </div>
+
+          <!-- STEP 13 -->
+          <article id="step-13" class="step-card rounded-2xl bg-slate-900/80 border border-slate-800 overflow-hidden" data-step="13" data-phase="5" data-title="Step 13: Silver Track B Incremental Bank Clearing (03_B_silver_bank_clearing)">
+            <div class="p-5 sm:p-6 border-b border-slate-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div class="flex items-start gap-3.5">
+                <input type="checkbox" class="step-checkbox mt-1 w-5 h-5 rounded border-slate-600 bg-slate-950 text-emerald-500 focus:ring-emerald-500 cursor-pointer" data-step-id="13" />
+                <div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-xs font-mono font-bold text-indigo-400">STEP 13</span>
+                    <span class="text-xs px-2 py-0.5 rounded bg-sky-500/10 text-sky-300 font-mono">Parquet Auto Loader + foreachBatch MERGE</span>
+                  </div>
+                  <h4 class="text-base sm:text-lg font-bold text-white mt-0.5">Silver Track B Incremental Bank Clearing (<code class="text-emerald-300 font-mono text-sm">03_B_silver_bank_clearing</code>)</h4>
+                </div>
+              </div>
+              <span class="text-xs font-mono text-slate-400">payguard_fintech_silver.fact_bank_clearing</span>
+            </div>
+            <div class="p-5 sm:p-6 space-y-4 text-sm text-slate-300">
+              <p>Uses Auto Loader (<code class="font-mono text-xs">cloudFiles.format = parquet</code>) on <code class="font-mono text-xs text-sky-300">landing/sql_incremental/partner_bank_clearing/</code> so Databricks reads <strong>only newly arrived Parquet files</strong>. Inside <code class="font-mono text-xs">foreachBatch</code>, rows are deduplicated by latest <code class="font-mono text-xs">clearing_received_timestamp</code> and merged with <code class="font-mono text-xs text-emerald-300">whenMatchedUpdateAll()</code> so supplemental bank adjustments overwrite prior short-settled records cleanly.</p>
+              <div class="rounded-xl bg-slate-950 border border-slate-800 overflow-hidden">
+                <div class="px-4 py-2 bg-slate-900/90 border-b border-slate-800 flex items-center justify-between">
+                  <span class="text-xs font-mono text-slate-400">PySpark — /Workspace/Users/dataengprepnew@outlook.com/payguard/03_B_silver_bank_clearing</span>
+                  <button type="button" class="copy-btn px-2.5 py-1 rounded-md text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 transition">Copy</button>
+                </div>
+                <pre class="p-4 text-xs font-mono text-slate-200 overflow-x-auto max-h-[380px]"><code># 02b_silver_bank_clearing: Incremental Auto Loader + Idempotent Delta MERGE -> External Silver Table
+from delta.tables import DeltaTable
+from pyspark.sql.functions import col, current_timestamp, row_number, to_date, to_timestamp
+from pyspark.sql.window import Window
+
+adf_parquet_landing_path = "abfss://landing@adlspayguard01.dfs.core.windows.net/sql_incremental/partner_bank_clearing/"
+silver_base = "abfss://secondary-storage@adlspayguard01.dfs.core.windows.net/silver"
+
+bank_silver_path = f"{silver_base}/fact_bank_clearing"
+checkpoint_path = f"{silver_base}/_checkpoints/fact_bank_clearing"
+schema_path = f"{silver_base}/_schemas/fact_bank_clearing"
+
+# 1. Pre-register EXTERNAL Silver Delta table in adb_payguard_dev.payguard_fintech_silver
+spark.sql(f"""
+    CREATE TABLE IF NOT EXISTS payguard_fintech_silver.fact_bank_clearing (
+        clearing_record_id STRING,
+        transaction_id STRING,
+        bank_reference_number STRING,
+        partner_bank_code STRING,
+        clearing_amount DOUBLE,
+        interchange_fee DOUBLE,
+        net_clearing_amount DOUBLE,
+        clearing_status STRING,
+        settlement_cycle_date DATE,
+        cutoff_batch_tag STRING,
+        expected_settlement_cycle STRING,
+        clearing_received_timestamp TIMESTAMP,
+        _silver_processed_at TIMESTAMP
+    )
+    USING DELTA
+    LOCATION '{bank_silver_path}'
+""")
+
+# 2. Micro-batch function: deduplicate new batch &amp; MERGE into External Silver table
+def merge_bank_microbatch(microbatch_df, batch_id):
+    if microbatch_df.isEmpty():
+        return
+
+    dedup_win = Window.partitionBy("transaction_id").orderBy(col("clearing_received_timestamp").desc())
+
+    clean_df = (
+        microbatch_df
+        .filter(col("transaction_id").isNotNull())
+        .withColumn("settlement_cycle_date", to_date(col("settlement_cycle_date")))
+        .withColumn("clearing_received_timestamp", to_timestamp(col("clearing_received_timestamp")))
+        .withColumn("_rn", row_number().over(dedup_win))
+        .filter(col("_rn") == 1)
+        .drop("_rn", "_rescued_data")
+        .withColumn("_silver_processed_at", current_timestamp())
+    )
+
+    bank_target = DeltaTable.forName(spark, "payguard_fintech_silver.fact_bank_clearing")
+    (
+        bank_target.alias("t")
+        .merge(clean_df.alias("s"), "t.transaction_id = s.transaction_id")
+        .whenMatchedUpdateAll()
+        .whenNotMatchedInsertAll()
+        .execute()
+    )
+
+# 3. Stream ONLY newly arrived Parquet files from ADF landing folder
+bank_stream = (
+    spark.readStream
+    .format("cloudFiles")
+    .option("cloudFiles.format", "parquet")
+    .option("cloudFiles.schemaLocation", schema_path)
+    .load(adf_parquet_landing_path)
+)
+
+query = (
+    bank_stream.writeStream
+    .foreachBatch(merge_bank_microbatch)
+    .option("checkpointLocation", checkpoint_path)
+    .trigger(availableNow=True)
+    .start()
+)
+
+query.awaitTermination()
+
+# 4. Verify row counts per cut-off batch
+display(spark.sql("""
+    SELECT cutoff_batch_tag, expected_settlement_cycle, COUNT(*) AS silver_bank_rows
+    FROM payguard_fintech_silver.fact_bank_clearing
+    GROUP BY cutoff_batch_tag, expected_settlement_cycle
+"""))</code></pre>
+              </div>
+            </div>
+          </article>
+
+          <!-- STEP 14 -->
+          <article id="step-14" class="step-card rounded-2xl bg-slate-900/80 border border-slate-800 overflow-hidden" data-step="14" data-phase="5" data-title="Step 14: Gold Two-Way Reconciliation, Payout Ledger & Fraud Alerts (04_gold_reconciliation)">
+            <div class="p-5 sm:p-6 border-b border-slate-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div class="flex items-start gap-3.5">
+                <input type="checkbox" class="step-checkbox mt-1 w-5 h-5 rounded border-slate-600 bg-slate-950 text-emerald-500 focus:ring-emerald-500 cursor-pointer" data-step-id="14" />
+                <div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-xs font-mono font-bold text-indigo-400">STEP 14</span>
+                    <span class="text-xs px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-300 font-mono">4-State Recon + 5m Sliding Fraud Window</span>
+                  </div>
+                  <h4 class="text-base sm:text-lg font-bold text-white mt-0.5">Gold Two-Way Reconciliation &amp; Fraud Velocity Alerts (<code class="text-emerald-300 font-mono text-sm">04_gold_reconciliation</code>)</h4>
+                </div>
+              </div>
+              <span class="text-xs font-mono text-slate-400">payguard_fintech_gold.*</span>
+            </div>
+            <div class="p-5 sm:p-6 space-y-4 text-sm text-slate-300">
+              <p>Performs a left join from <code class="font-mono text-xs">fact_payment_authorizations</code> to <code class="font-mono text-xs">fact_bank_clearing</code> (gracefully handling Day T runs before Track B arrives), classifies every transaction into <code class="font-mono text-xs text-emerald-300">PERFECT_MATCH</code>, <code class="font-mono text-xs text-rose-300">AMOUNT_MISMATCH</code>, <code class="font-mono text-xs text-amber-300">PENDING_T1_CLEARING</code>, or <code class="font-mono text-xs text-amber-300">UNRECONCILED_MISSING_BANK</code>, computes <code class="font-mono text-xs">net_merchant_payout = clearing_amount - interchange_fee - (clearing_amount * 0.015)</code>, detects velocity bursts (<code class="font-mono text-xs">auth_amount &gt;= 25000</code>, <code class="font-mono text-xs">tx_count &gt;= 4</code> in 5-min sliding windows), and refreshes the two Gold reporting views.</p>
+              <div class="rounded-xl bg-slate-950 border border-slate-800 overflow-hidden">
+                <div class="px-4 py-2 bg-slate-900/90 border-b border-slate-800 flex items-center justify-between">
+                  <span class="text-xs font-mono text-slate-400">PySpark — /Workspace/Users/dataengprepnew@outlook.com/payguard/04_gold_reconciliation</span>
+                  <button type="button" class="copy-btn px-2.5 py-1 rounded-md text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 transition">Copy</button>
+                </div>
+                <pre class="p-4 text-xs font-mono text-slate-200 overflow-x-auto max-h-[420px]"><code># 03_gold_reconciliation: Two-Way Reconciliation Ledger, Merchant Payouts &amp; Fraud Velocity Alerts
+from delta.tables import DeltaTable
+from pyspark.sql.functions import (
+    col, count, current_timestamp, expr, lit, round as spark_round, sum as spark_sum, when, window
+)
+
+gold_base = "abfss://secondary-storage@adlspayguard01.dfs.core.windows.net/gold"
+ledger_path = f"{gold_base}/settlement_reconciliation_ledger"
+merchant_summary_path = f"{gold_base}/merchant_daily_settlement"
+breaks_path = f"{gold_base}/reconciliation_breaks"
+fraud_alerts_path = f"{gold_base}/fraud_velocity_alerts"
+
+# 1. Create Gold schema inside existing catalog (adb_payguard_dev)
+spark.sql("CREATE SCHEMA IF NOT EXISTS payguard_fintech_gold")
+
+# 2. Pre-register EXTERNAL Gold Delta tables
+spark.sql(f"""
+    CREATE TABLE IF NOT EXISTS payguard_fintech_gold.settlement_reconciliation_ledger (
+        transaction_id STRING,
+        merchant_id STRING,
+        payment_method STRING,
+        auth_amount DOUBLE,
+        event_timestamp TIMESTAMP,
+        event_date DATE,
+        clearing_record_id STRING,
+        bank_reference_number STRING,
+        partner_bank_code STRING,
+        clearing_amount DOUBLE,
+        interchange_fee DOUBLE,
+        settlement_cycle_date DATE,
+        recon_status STRING,
+        payout_status STRING,
+        net_merchant_payout DOUBLE,
+        last_reconciled_at TIMESTAMP
+    )
+    USING DELTA
+    LOCATION '{ledger_path}'
+""")
+
+spark.sql(f"""
+    CREATE TABLE IF NOT EXISTS payguard_fintech_gold.fraud_velocity_alerts (
+        alert_id STRING,
+        merchant_id STRING,
+        window_start TIMESTAMP,
+        window_end TIMESTAMP,
+        tx_count BIGINT,
+        total_window_amount DOUBLE,
+        risk_severity STRING,
+        detected_at TIMESTAMP
+    )
+    USING DELTA
+    LOCATION '{fraud_alerts_path}'
+""")
+
+# 3. Check if Silver bank clearing table exists yet (Track B runs next)
+bank_table_exists = spark.catalog.tableExists("payguard_fintech_silver.fact_bank_clearing")
+
+auth_df = (
+    spark.table("payguard_fintech_silver.fact_payment_authorizations")
+    .filter("event_date >= current_date() - INTERVAL 7 DAYS")
+    .alias("a")
+)
+
+if bank_table_exists:
+    bank_df = spark.table("payguard_fintech_silver.fact_bank_clearing").alias("b")
+    joined_df = auth_df.join(bank_df, col("a.transaction_id") == col("b.transaction_id"), "left")
+else:
+    # Day T view before Track B bank clearing arrives
+    joined_df = (
+        auth_df
+        .withColumn("b_transaction_id", lit(None).cast("string"))
+        .withColumn("clearing_record_id", lit(None).cast("string"))
+        .withColumn("bank_reference_number", lit(None).cast("string"))
+        .withColumn("partner_bank_code", lit(None).cast("string"))
+        .withColumn("clearing_amount", lit(None).cast("double"))
+        .withColumn("interchange_fee", lit(None).cast("double"))
+        .withColumn("settlement_cycle_date", lit(None).cast("date"))
+    )
+
+bank_id_col = col("b.transaction_id") if bank_table_exists else col("b_transaction_id")
+clear_amt_col = col("b.clearing_amount") if bank_table_exists else col("clearing_amount")
+interchange_col = col("b.interchange_fee") if bank_table_exists else col("interchange_fee")
+
+# 4. Classify reconciliation &amp; payout states (using 5-minute SLA window for lab testing)
+recon_candidates = joined_df.select(
+    col("a.transaction_id"),
+    col("a.merchant_id"),
+    col("a.payment_method"),
+    col("a.auth_amount"),
+    col("a.event_timestamp"),
+    col("a.event_date"),
+    col("clearing_record_id"),
+    col("bank_reference_number"),
+    col("partner_bank_code"),
+    clear_amt_col.alias("clearing_amount"),
+    interchange_col.alias("interchange_fee"),
+    col("settlement_cycle_date"),
+    when(
+        bank_id_col.isNotNull() &amp; (expr("ABS(a.auth_amount - clearing_amount) &lt;= 0.01")),
+        lit("PERFECT_MATCH"),
+    )
+    .when(bank_id_col.isNotNull(), lit("AMOUNT_MISMATCH"))
+    .when(
+        col("a.event_timestamp") >= expr("current_timestamp() - INTERVAL 5 MINUTES"),
+        lit("PENDING_T1_CLEARING"),
+    )
+    .otherwise(lit("UNRECONCILED_MISSING_BANK"))
+    .alias("recon_status"),
+    when(
+        bank_id_col.isNotNull() &amp; (expr("ABS(a.auth_amount - clearing_amount) &lt;= 0.01")),
+        lit("READY_FOR_PAYOUT"),
+    )
+    .otherwise(lit("HOLD"))
+    .alias("payout_status"),
+    when(
+        bank_id_col.isNotNull() &amp; (expr("ABS(a.auth_amount - clearing_amount) &lt;= 0.01")),
+        spark_round(clear_amt_col - interchange_col - (clear_amt_col * lit(0.015)), 2),
+    )
+    .otherwise(lit(0.0))
+    .alias("net_merchant_payout"),
+    current_timestamp().alias("last_reconciled_at"),
+)
+
+# 5. Idempotent Delta MERGE into Gold Settlement Ledger
+ledger_target = DeltaTable.forName(spark, "payguard_fintech_gold.settlement_reconciliation_ledger")
+
+(
+    ledger_target.alias("t")
+    .merge(recon_candidates.alias("s"), "t.transaction_id = s.transaction_id")
+    .whenMatchedUpdate(
+        condition="t.payout_status &lt;&gt; 'PAID_OUT'",
+        set={
+            "clearing_record_id": "s.clearing_record_id",
+            "bank_reference_number": "s.bank_reference_number",
+            "partner_bank_code": "s.partner_bank_code",
+            "clearing_amount": "s.clearing_amount",
+            "interchange_fee": "s.interchange_fee",
+            "settlement_cycle_date": "s.settlement_cycle_date",
+            "recon_status": "s.recon_status",
+            "payout_status": "s.payout_status",
+            "net_merchant_payout": "s.net_merchant_payout",
+            "last_reconciled_at": "s.last_reconciled_at",
+        },
+    )
+    .whenNotMatchedInsertAll()
+    .execute()
+)
+
+# 6. Build Gold Fraud Velocity Alerts (5-minute tumbling/sliding window >= 4 high-value txns)
+fraud_df = (
+    spark.table("payguard_fintech_silver.fact_payment_authorizations")
+    .filter("auth_amount >= 25000")
+    .groupBy(col("merchant_id"), window(col("event_timestamp"), "5 minutes", "1 minute").alias("w"))
+    .agg(
+        count("transaction_id").alias("tx_count"),
+        spark_round(spark_sum("auth_amount"), 2).alias("total_window_amount"),
+    )
+    .filter("tx_count >= 4")
+    .select(
+        expr("concat('FRD_', merchant_id, '_', unix_timestamp(w.start))").alias("alert_id"),
+        col("merchant_id"),
+        col("w.start").alias("window_start"),
+        col("w.end").alias("window_end"),
+        col("tx_count"),
+        col("total_window_amount"),
+        lit("HIGH_VELOCITY_BURST").alias("risk_severity"),
+        current_timestamp().alias("detected_at"),
+    )
+    .dropDuplicates(["alert_id"])
+)
+
+fraud_df.write.format("delta").mode("overwrite").save(fraud_alerts_path)
+
+# 7. Create/Refresh Gold Views for Merchant Payouts &amp; Exception Breaks
+spark.sql("""
+    CREATE OR REPLACE VIEW payguard_fintech_gold.vw_merchant_daily_settlement AS
+    SELECT
+        event_date AS settlement_date,
+        merchant_id,
+        COUNT(*) AS cleared_tx_count,
+        ROUND(SUM(clearing_amount), 2) AS gross_cleared_amount,
+        ROUND(SUM(interchange_fee), 2) AS total_interchange_fee,
+        ROUND(SUM(net_merchant_payout), 2) AS net_payable_to_merchant
+    FROM payguard_fintech_gold.settlement_reconciliation_ledger
+    WHERE recon_status = 'PERFECT_MATCH'
+    GROUP BY event_date, merchant_id
+""")
+
+spark.sql("""
+    CREATE OR REPLACE VIEW payguard_fintech_gold.vw_reconciliation_breaks AS
+    SELECT *
+    FROM payguard_fintech_gold.settlement_reconciliation_ledger
+    WHERE recon_status IN ('UNRECONCILED_MISSING_BANK', 'AMOUNT_MISMATCH')
+""")
+
+# 8. Inspect Day T Gold Results
+display(spark.sql("""
+    SELECT recon_status, payout_status, COUNT(*) AS tx_count, ROUND(SUM(auth_amount), 2) AS total_auth_inr
+    FROM payguard_fintech_gold.settlement_reconciliation_ledger
+    GROUP BY recon_status, payout_status
+"""))
+display(spark.sql("SELECT * FROM payguard_fintech_gold.fraud_velocity_alerts"))</code></pre>
+              </div>
+            </div>
+          </article>
+
+          <!-- =====================================================================
+               PHASE 6: LAKEFLOW ORCHESTRATION & BREAK RESOLUTION RUNBOOK
+               ===================================================================== -->
+          <div class="phase-header flex items-center gap-3 pt-4" data-phase-group="6">
+            <span class="px-3 py-1 rounded-lg text-xs font-bold uppercase tracking-wider bg-rose-500/10 text-rose-400 border border-rose-500/20">Phase 6</span>
+            <h3 class="text-lg font-bold text-white">Lakeflow Job Orchestration, Verification &amp; Break Resolution</h3>
+          </div>
+
+          <!-- STEP 15 -->
+          <article id="step-15" class="step-card rounded-2xl bg-slate-900/80 border border-slate-800 overflow-hidden" data-step="15" data-phase="6" data-title="Step 15: Production Databricks Lakeflow Job (payguard) & Verification Audit">
+            <div class="p-5 sm:p-6 border-b border-slate-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div class="flex items-start gap-3.5">
+                <input type="checkbox" class="step-checkbox mt-1 w-5 h-5 rounded border-slate-600 bg-slate-950 text-emerald-500 focus:ring-emerald-500 cursor-pointer" data-step-id="15" />
+                <div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-xs font-mono font-bold text-indigo-400">STEP 15</span>
+                    <span class="text-xs px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-300 font-mono">Lakeflow DAG + Recon Verification</span>
+                  </div>
+                  <h4 class="text-base sm:text-lg font-bold text-white mt-0.5">Production Databricks Lakeflow Job (<code class="text-emerald-300 font-mono text-sm">payguard</code>) &amp; Verification Audit</h4>
+                </div>
+              </div>
+              <span class="text-xs font-mono text-slate-400">Cluster: 1212-041632-cf411n6q</span>
+            </div>
+            <div class="p-5 sm:p-6 space-y-6 text-sm text-slate-300">
+              <p>Deploy the 4-task Databricks Lakeflow Workflow <code class="font-mono text-xs text-emerald-300">payguard</code> with an <code class="font-mono text-xs">UNPAUSED</code> file arrival trigger watching <code class="font-mono text-xs">abfss://landing@adlspayguard01.dfs.core.windows.net/stream_landing/</code> and <code class="font-mono text-xs">queue.enabled: true</code>. Tasks <code class="font-mono text-xs">02a_silver_cleansing</code> and <code class="font-mono text-xs">02b_silver_bank_clearing</code> run in parallel after <code class="font-mono text-xs">01_bronze_autoloader</code> and converge into <code class="font-mono text-xs">03_gold_reconciliation</code>.</p>
+
+              <!-- Lakeflow YAML Block -->
+              <div class="rounded-xl bg-slate-950 border border-slate-800 overflow-hidden">
+                <div class="px-4 py-2 bg-slate-900/90 border-b border-slate-800 flex items-center justify-between">
+                  <span class="text-xs font-mono text-slate-400">Databricks Asset Bundle / Lakeflow Job YAML — payguard</span>
+                  <button type="button" class="copy-btn px-2.5 py-1 rounded-md text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 transition">Copy</button>
+                </div>
+                <pre class="p-4 text-xs font-mono text-slate-200 overflow-x-auto"><code>resources:
+  jobs:
+    payguard:
+      name: payguard
+      trigger:
+        pause_status: UNPAUSED
+        file_arrival:
+          url: abfss://landing@adlspayguard01.dfs.core.windows.net/stream_landing/
+      tasks:
+        - task_key: 01_bronze_autoloader
+          notebook_task:
+            notebook_path: /Workspace/Users/dataengprepnew@outlook.com/payguard/02_bronze_autoloader
+            source: WORKSPACE
+          existing_cluster_id: 1212-041632-cf411n6q
+        - task_key: 02a_silver_cleansing
+          depends_on:
+            - task_key: 01_bronze_autoloader
+          notebook_task:
+            notebook_path: /Workspace/Users/dataengprepnew@outlook.com/payguard/03_A_silver_cleansing
+            source: WORKSPACE
+          existing_cluster_id: 1212-041632-cf411n6q
+        - task_key: 02b_silver_bank_clearing
+          depends_on:
+            - task_key: 01_bronze_autoloader
+          notebook_task:
+            notebook_path: /Workspace/Users/dataengprepnew@outlook.com/payguard/03_B_silver_bank_clearing
+            source: WORKSPACE
+          existing_cluster_id: 1212-041632-cf411n6q
+        - task_key: 03_gold_reconciliation
+          depends_on:
+            - task_key: 02a_silver_cleansing
+            - task_key: 02b_silver_bank_clearing
+          notebook_task:
+            notebook_path: /Workspace/Users/dataengprepnew@outlook.com/payguard/04_gold_reconciliation
+            source: WORKSPACE
+          existing_cluster_id: 1212-041632-cf411n6q
+      queue:
+        enabled: true</code></pre>
+              </div>
+
+              <!-- Verified Reconciliation Audit Table -->
+              <div class="space-y-2">
+                <h5 class="text-sm font-bold text-white">End-to-End Verification &amp; Short-Settlement Break Audit</h5>
+                <p class="text-xs text-slate-400">Initial Day T hold audit captured <strong>238</strong> transactions totaling <strong>₹1,934,449.09</strong> in <code class="font-mono">HOLD</code>. Following multi-batch ingestion, Gold isolated <strong>307</strong> <code class="font-mono text-emerald-300">PERFECT_MATCH</code> rows (<strong>₹2,579,851.79</strong>), <strong>52</strong> cut-off held rows (<strong>₹323,329.13</strong>), and the <strong>4</strong> deliberate <code class="font-mono text-rose-300">-₹25.00</code> short-settled breaks below:</p>
+                <div class="overflow-x-auto rounded-xl border border-slate-800">
+                  <table class="w-full text-left text-xs font-mono">
+                    <thead class="bg-slate-950 text-slate-400 uppercase">
+                      <tr>
+                        <th class="px-3.5 py-2.5">Transaction ID</th>
+                        <th class="px-3.5 py-2.5">Merchant</th>
+                        <th class="px-3.5 py-2.5">Bank</th>
+                        <th class="px-3.5 py-2.5">Auth (INR)</th>
+                        <th class="px-3.5 py-2.5">Initial Clear</th>
+                        <th class="px-3.5 py-2.5">Adjusted Clear</th>
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-800 bg-slate-900/40">
+                      <tr>
+                        <td class="px-3.5 py-2 text-indigo-300">ed18d285-37aa-46c7-b2d7-39c316c23d58</td>
+                        <td class="px-3.5 py-2">MERC_IND_004 (UPI)</td>
+                        <td class="px-3.5 py-2">ICICI</td>
+                        <td class="px-3.5 py-2 text-white">4332.12</td>
+                        <td class="px-3.5 py-2 text-rose-400">4307.12</td>
+                        <td class="px-3.5 py-2 text-emerald-400">4332.12</td>
+                      </tr>
+                      <tr>
+                        <td class="px-3.5 py-2 text-indigo-300">65dae982-2b7e-483a-aa56-2784625d75b1</td>
+                        <td class="px-3.5 py-2">MERC_IND_001 (NET_BANKING)</td>
+                        <td class="px-3.5 py-2">AXIS</td>
+                        <td class="px-3.5 py-2 text-white">1848.99</td>
+                        <td class="px-3.5 py-2 text-rose-400">1823.99</td>
+                        <td class="px-3.5 py-2 text-emerald-400">1848.99</td>
+                      </tr>
+                      <tr>
+                        <td class="px-3.5 py-2 text-indigo-300">2b65c479-672a-4b75-8d74-030ac12bd801</td>
+                        <td class="px-3.5 py-2">MERC_IND_001 (CREDIT_CARD)</td>
+                        <td class="px-3.5 py-2">HDFC</td>
+                        <td class="px-3.5 py-2 text-white">1235.81</td>
+                        <td class="px-3.5 py-2 text-rose-400">1210.81</td>
+                        <td class="px-3.5 py-2 text-emerald-400">1235.81</td>
+                      </tr>
+                      <tr>
+                        <td class="px-3.5 py-2 text-indigo-300">8111d362-302a-4a74-8815-d15ccb0dced0</td>
+                        <td class="px-3.5 py-2">MERC_IND_001 (DEBIT_CARD)</td>
+                        <td class="px-3.5 py-2">SBIN</td>
+                        <td class="px-3.5 py-2 text-white">7333.87</td>
+                        <td class="px-3.5 py-2 text-rose-400">7308.87</td>
+                        <td class="px-3.5 py-2 text-emerald-400">7333.87</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </article>
+
+          <!-- STEP 16 -->
+          <article id="step-16" class="step-card rounded-2xl bg-slate-900/80 border border-slate-800 overflow-hidden" data-step="16" data-phase="6" data-title="Step 16: Automated Closed-Loop Bank Break Remediation (05_resolve_bank_breaks.py)">
+            <div class="p-5 sm:p-6 border-b border-slate-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div class="flex items-start gap-3.5">
+                <input type="checkbox" class="step-checkbox mt-1 w-5 h-5 rounded border-slate-600 bg-slate-950 text-emerald-500 focus:ring-emerald-500 cursor-pointer" data-step-id="16" />
+                <div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-xs font-mono font-bold text-indigo-400">STEP 16</span>
+                    <span class="text-xs px-2 py-0.5 rounded bg-rose-500/10 text-rose-300 font-mono">Closed-Loop Break Remediation</span>
+                  </div>
+                  <h4 class="text-base sm:text-lg font-bold text-white mt-0.5">Automated Closed-Loop Bank Break Remediation (<code class="text-emerald-300 font-mono text-sm">05_resolve_bank_breaks.py</code>)</h4>
+                </div>
+              </div>
+              <span class="text-xs font-mono text-slate-400">Gold Breaks → SQL Adjustment → ADF → Gold</span>
+            </div>
+            <div class="p-5 sm:p-6 space-y-6 text-sm text-slate-300">
+              <p>Instead of mutating the Gold Delta ledger manually, run <code class="font-mono text-xs text-emerald-300">05_resolve_bank_breaks.py</code> in Databricks after Gold flags <code class="font-mono text-xs text-rose-300">AMOUNT_MISMATCH</code> rows. The script reads active breaks from <code class="font-mono text-xs">payguard_fintech_gold.vw_reconciliation_breaks</code>, connects to <code class="font-mono text-xs">sqldb-payguard</code> via <code class="font-mono text-xs">pyodbc</code>, updates <code class="font-mono text-xs">dbo.partner_bank_clearing</code> to the exact <code class="font-mono text-xs">auth_amount</code> (<code class="font-mono text-xs">clearing_status = 'ADJUSTED_CLEARED'</code>), and advances <code class="font-mono text-xs">clearing_received_timestamp</code> past <code class="font-mono text-xs">last_watermark_value</code>.</p>
+
+              <!-- 4-Step Closed-Loop Sequence Cards -->
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+                <div class="p-3 rounded-xl bg-slate-950 border border-slate-800">
+                  <div class="text-rose-400 font-bold font-mono">1. Detect in Gold</div>
+                  <div class="text-slate-400 mt-1"><code class="text-slate-200">04_gold_reconciliation</code> isolates rows where <code class="text-slate-200">ABS(auth - clearing) &gt; 0.01</code> into <code class="text-slate-200">vw_reconciliation_breaks</code>.</div>
+                </div>
+                <div class="p-3 rounded-xl bg-slate-950 border border-slate-800">
+                  <div class="text-indigo-400 font-bold font-mono">2. Run 05_resolve_bank_breaks.py</div>
+                  <div class="text-slate-400 mt-1">Updates <code class="text-slate-200">dbo.partner_bank_clearing</code> in <code class="text-slate-200">sqldb-payguard</code> and bumps timestamp &gt; watermark.</div>
+                </div>
+                <div class="p-3 rounded-xl bg-slate-950 border border-slate-800">
+                  <div class="text-purple-400 font-bold font-mono">3. Trigger ADF (Cutoff = 0)</div>
+                  <div class="text-slate-400 mt-1">Run <code class="text-slate-200">pl_ingest_sql_to_bronze</code> with <code class="text-emerald-300">p_cutoff_minutes_ago = 0</code> to land adjusted Parquet.</div>
+                </div>
+                <div class="p-3 rounded-xl bg-slate-950 border border-slate-800">
+                  <div class="text-emerald-400 font-bold font-mono">4. Re-Run Silver B → Gold</div>
+                  <div class="text-slate-400 mt-1">Delta <code class="text-slate-200">MERGE</code> overwrites Silver and flips Gold status from <code class="text-slate-200">HOLD</code> to <code class="text-emerald-300">PERFECT_MATCH</code>.</div>
+                </div>
+              </div>
+
+              <!-- Python Automated Remediation Script -->
+              <div class="rounded-xl bg-slate-950 border border-slate-800 overflow-hidden">
+                <div class="px-4 py-2 bg-slate-900/90 border-b border-slate-800 flex items-center justify-between">
+                  <span class="text-xs font-mono text-slate-400">PySpark / Python — /Workspace/Users/dataengprepnew@outlook.com/payguard/05_resolve_bank_breaks.py</span>
+                  <button type="button" class="copy-btn px-2.5 py-1 rounded-md text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 transition">Copy</button>
+                </div>
+                <pre class="p-4 text-xs font-mono text-slate-200 overflow-x-auto max-h-[420px]"><code># 05_resolve_bank_breaks.py: Auto-resolve AMOUNT_MISMATCH breaks in Azure SQL (sqldb-payguard)
+import pyodbc
+from pyspark.sql.functions import col
+
+# 1. Fetch active AMOUNT_MISMATCH breaks from Gold
+breaks_df = (
+    spark.table("payguard_fintech_gold.vw_reconciliation_breaks")
+    .filter(col("recon_status") == "AMOUNT_MISMATCH")
+    .select("transaction_id", "auth_amount", "clearing_amount")
+)
+
+breaks_list = breaks_df.collect()
+
+if not breaks_list:
+    print("No AMOUNT_MISMATCH breaks found in Gold. Nothing to adjust.")
+else:
+    print(f"Found {len(breaks_list)} AMOUNT_MISMATCH break(s). Connecting to Azure SQL...")
+
+    SQL_SERVER = dbutils.secrets.get(scope="payguard-sc-dev", key="sql-server")
+    SQL_DB = dbutils.secrets.get(scope="payguard-sc-dev", key="sqldb")
+    SQL_USER = dbutils.secrets.get(scope="payguard-sc-dev", key="sql-user")
+    SQL_PASS = dbutils.secrets.get(scope="payguard-sc-dev", key="sql-password")
+
+    conn = pyodbc.connect(
+        "Driver={ODBC Driver 18 for SQL Server};"
+        f"Server=tcp:{SQL_SERVER},1433;Database={SQL_DB};"
+        f"Uid={SQL_USER};Pwd={SQL_PASS};Encrypt=yes;TrustServerCertificate=no;Connection Timeout=120;",
+        timeout=120,
+    )
+    cursor = conn.cursor()
+
+    try:
+        # 2. Fetch current ADF watermark so adjusted timestamps are strictly greater than last_watermark_value
+        cursor.execute("""
+            SELECT last_watermark_value
+            FROM dbo.etl_watermarks
+            WHERE table_name = 'dbo.partner_bank_clearing';
+        """)
+        row = cursor.fetchone()
+        current_wm = row[0] if row else None
+
+        # 3. Post supplemental bank adjustment credit for each mismatched transaction
+        update_sql = """
+            UPDATE dbo.partner_bank_clearing
+            SET
+                clearing_amount = ?,
+                interchange_fee = ROUND(? * 0.0075, 2),
+                net_clearing_amount = ROUND(? - (? * 0.0075), 2),
+                clearing_status = 'ADJUSTED_CLEARED',
+                clearing_received_timestamp = CASE
+                    WHEN ? IS NOT NULL AND ? &gt;= SYSUTCDATETIME() THEN DATEADD(SECOND, 10, ?)
+                    ELSE SYSUTCDATETIME()
+                END
+            WHERE transaction_id = ?;
+        """
+
+        updated_count = 0
+        for b in breaks_list:
+            tx_id = b["transaction_id"]
+            exact_amt = float(b["auth_amount"])
+            old_amt = float(b["clearing_amount"])
+
+            cursor.execute(
+                update_sql,
+                exact_amt,
+                exact_amt,
+                exact_amt,
+                exact_amt,
+                current_wm,
+                current_wm,
+                current_wm,
+                tx_id,
+            )
+            updated_count += cursor.rowcount
+            print(f"Adjusted {tx_id}: {old_amt:.2f} -&gt; {exact_amt:.2f} INR (ADJUSTED_CLEARED)")
+
+        conn.commit()
+        print(f"\nSuccessfully posted {updated_count} adjustment(s) in dbo.partner_bank_clearing.")
+    finally:
+        cursor.close()
+        conn.close()</code></pre>
+              </div>
+
+              <!-- Break Resolution SQL Block (Manual Alternative) -->
+              <div class="rounded-xl bg-slate-950 border border-slate-800 overflow-hidden">
+                <div class="px-4 py-2 bg-slate-900/90 border-b border-slate-800 flex items-center justify-between">
+                  <span class="text-xs font-mono text-slate-400">T-SQL Alternative — Direct SQL Query Editor Adjustment &amp; Watermark Check (sqldb-payguard)</span>
+                  <button type="button" class="copy-btn px-2.5 py-1 rounded-md text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 transition">Copy</button>
+                </div>
+                <pre class="p-4 text-xs font-mono text-slate-200 overflow-x-auto"><code>-- 1. Post Supplemental Bank Adjustment Credit in Azure SQL
+DECLARE @wm DATETIME2(3) = (
+    SELECT last_watermark_value
+    FROM dbo.etl_watermarks
+    WHERE table_name = 'dbo.partner_bank_clearing'
+);
+
+UPDATE dbo.partner_bank_clearing
+SET 
+    clearing_amount = clearing_amount + 25.00,
+    interchange_fee = ROUND((clearing_amount + 25.00) * 0.0075, 2),
+    net_clearing_amount = ROUND((clearing_amount + 25.00) - ((clearing_amount + 25.00) * 0.0075), 2),
+    clearing_status = 'ADJUSTED_CLEARED',
+    clearing_received_timestamp = CASE
+        WHEN @wm &gt;= SYSUTCDATETIME() THEN DATEADD(SECOND, 10, @wm)
+        ELSE SYSUTCDATETIME()
+    END
+WHERE transaction_id IN (
+    'ed18d285-37aa-46c7-b2d7-39c316c23d58',
+    '65dae982-2b7e-483a-aa56-2784625d75b1',
+    '2b65c479-672a-4b75-8d74-030ac12bd801',
+    '8111d362-302a-4a74-8815-d15ccb0dced0'
+);
+
+-- 2. Verify Adjusted Rows Sit Ahead of ADF High-Watermark
+SELECT 
+    w.last_watermark_value,
+    b.transaction_id,
+    b.clearing_received_timestamp,
+    CASE 
+        WHEN b.clearing_received_timestamp &gt; w.last_watermark_value THEN 'READY_FOR_ADF'
+        ELSE 'BEHIND_WATERMARK_SKIPPED'
+    END AS adf_status
+FROM dbo.partner_bank_clearing b
+CROSS JOIN dbo.etl_watermarks w
+WHERE w.table_name = 'dbo.partner_bank_clearing'
+  AND b.clearing_status = 'ADJUSTED_CLEARED';</code></pre>
+              </div>
+            </div>
+          </article>
+
+        </div>
+      </section>
+
+      <!-- FOOTER -->
+      <footer class="border-t border-slate-800/80 pt-6 pb-10 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
+        <div>PayGuard FinTech Settlement &amp; Reconciliation Platform • Azure &amp; Databricks Unity Catalog</div>
+        <div class="font-mono">RG: rg-payguard-dev • Catalog: adb_payguard_dev</div>
+      </footer>
+    </main>
+  </div>
+
+  <!-- INTERACTIVE JAVASCRIPT CONTROLLER -->
+  <script>
+    // =========================================================================
+    // 1. ARCHITECTURE INSPECTOR DATA & INTERACTIVITY
+    // =========================================================================
+    const ARCH_NODES = {
+      adls: {
+        title: "ADLS Gen2 Storage Account (adlspayguard01)",
+        badge: "Microsoft.Storage/storageAccounts • eastus",
+        resourceId: "/subscriptions/684e7587-ed98-41f9-a63a-176b04299c69/resourceGroups/rg-payguard-dev/providers/Microsoft.Storage/storageAccounts/adlspayguard01",
+        endpoint: "https://adlspayguard01.dfs.core.windows.net/",
+        rbac: "Storage Blob Data Contributor assigned to access-connector-payguard-databricks (42c1b9e0-4bd2-4a53-8e1c-f219c50c04f5)",
+        contract: "Standard_LRS, StorageV2, Hierarchical Namespace (isHnsEnabled: true), TLS 1.2, Public Blob Access Disabled. Containers: landing (stream_landing/, sql_incremental/partner_bank_clearing/) & secondary-storage (bronze/, silver/, gold/)."
+      },
+      azuresql: {
+        title: "Azure SQL Serverless Database (sqldb-payguard)",
+        badge: "Microsoft.Sql/servers/databases • centralindia",
+        resourceId: "/subscriptions/684e7587-ed98-41f9-a63a-176b04299c69/resourceGroups/rg-payguard-dev/providers/Microsoft.Sql/servers/sqlsrv-payguard-01/databases/sqldb-payguard",
+        endpoint: "sqlsrv-payguard-01.database.windows.net:1433 (DB: sqldb-payguard)",
+        rbac: "SQL Admin: payguard-admin • Entra Admin: dataengprepnew@outlook.com • Firewall: AllowAllWindowsAzureIps",
+        contract: "SKU GP_S_Gen5_2 (0.5–2 vCores, 60m auto-pause, Free Limit enabled). Hosts dbo.partner_bank_clearing (with IX_partner_bank_clearing_watermark), dbo.src_merchants, dbo.etl_watermarks, and dbo.usp_update_watermark."
+      },
+      keyvault: {
+        title: "Azure Key Vault (kv-payguard-01)",
+        badge: "Microsoft.KeyVault/vaults • eastus",
+        resourceId: "/subscriptions/684e7587-ed98-41f9-a63a-176b04299c69/resourceGroups/rg-payguard-dev/providers/Microsoft.KeyVault/vaults/kv-payguard-01",
+        endpoint: "https://kv-payguard-01.vault.azure.net/",
+        rbac: "Azure RBAC Enabled (enableRbacAuthorization: true). Key Vault Administrator assigned to adf-payguard-dev MI (7f00db43-47bb-43b8-8656-7298f45ccd0e) & AzureDatabricks SP.",
+        contract: "Stores 5 secrets (adls-gen2-key, sql-server, sqldb, sql-user, sql-password) mounted to Databricks secret scope payguard-sc-dev."
+      },
+      adf: {
+        title: "Azure Data Factory (adf-payguard-dev)",
+        badge: "Microsoft.DataFactory/factories • eastus",
+        resourceId: "/subscriptions/684e7587-ed98-41f9-a63a-176b04299c69/resourceGroups/rg-payguard-dev/providers/Microsoft.DataFactory/factories/adf-payguard-dev",
+        endpoint: "Pipeline: pl_ingest_sql_to_bronze (Parameter: p_cutoff_minutes_ago = 5)",
+        rbac: "System-Assigned Managed Identity (7f00db43-47bb-43b8-8656-7298f45ccd0e) with Key Vault Administrator on kv-payguard-01.",
+        contract: "4-activity high-watermark pipeline: Lookup_Old_Watermark -> Lookup_Dynamic_Cutoff_Bound -> Copy_Bank_Clearing_To_ADLS (Parquet to landing/sql_incremental/partner_bank_clearing/) -> Update_Watermark."
+      },
+      connector: {
+        title: "Access Connector & Unity Catalog External Location",
+        badge: "Microsoft.Databricks/accessConnectors • eastus",
+        resourceId: "/subscriptions/684e7587-ed98-41f9-a63a-176b04299c69/resourceGroups/rg-payguard-dev/providers/Microsoft.Databricks/accessConnectors/access-connector-payguard-databricks",
+        endpoint: "External Location: payguard-external-location → abfss://secondary-storage@adlspayguard01.dfs.core.windows.net/",
+        rbac: "System-Assigned MI (42c1b9e0-4bd2-4a53-8e1c-f219c50c04f5) granted Storage Blob Data Contributor on adlspayguard01.",
+        contract: "Credential payguard-external-location_azuremanagedidentity_1797230785152 with File Events enabled inside default Unity Catalog adb_payguard_dev."
+      },
+      cluster: {
+        title: "Databricks Cluster (payguard-dev)",
+        badge: "DBR 18.x-scala2.13 (18.3.11) • SingleNode",
+        resourceId: "Cluster ID: 1212-041632-cf411n6q (Workspace: adb-payguard-dev / 7405613027355116)",
+        endpoint: "https://adb-7405613027355116.16.azuredatabricks.net (No Public IP enabled, VNet 10.139)",
+        rbac: "SINGLE_USER access mode assigned to dataengprepnew@outlook.com; Spark config linked to {{secrets/payguard-sc-dev/adls-gen2-key}}.",
+        contract: "Standard_D4ds_v4 single-node cluster, 20-min auto-termination, workspace init script /Users/dataengprepnew@outlook.com/install_msodbcsql18.sh, PyPI libraries: pyodbc & faker."
+      },
+      bronze: {
+        title: "Bronze Layer (payguard_fintech_bronze.payment_auth_events)",
+        badge: "External Delta Table • Auto Loader (cloudFiles)",
+        resourceId: "adb_payguard_dev.payguard_fintech_bronze.payment_auth_events",
+        endpoint: "abfss://secondary-storage@adlspayguard01.dfs.core.windows.net/bronze/payment_auth_events",
+        rbac: "Governed via Unity Catalog External Location payguard-external-location.",
+        contract: "Streams raw NDJSON files from landing/stream_landing/ using trigger(availableNow=True). Captures _ingested_at, _source_file, and _rescued_data. Verified: 8 JSON files → 247 raw rows."
+      },
+      silver: {
+        title: "Silver Layer Track A & Track B",
+        badge: "External Delta Tables • Partitioned & Idempotent MERGE",
+        resourceId: "adb_payguard_dev.payguard_fintech_silver.{fact_payment_authorizations, fact_bank_clearing}",
+        endpoint: "abfss://secondary-storage@adlspayguard01.dfs.core.windows.net/silver/",
+        rbac: "Governed via Unity Catalog External Location payguard-external-location.",
+        contract: "Track A deduplicates network retries via Window row_number() == 1 (247 → 238 unique rows, partitioned by event_date). Track B streams incremental ADF Parquet files via cloudFiles + foreachBatch MERGE."
+      },
+      gold: {
+        title: "Gold Layer (Reconciliation Ledger, Fraud Alerts & Reporting Views)",
+        badge: "External Delta Tables & SQL Views",
+        resourceId: "adb_payguard_dev.payguard_fintech_gold.{settlement_reconciliation_ledger, fraud_velocity_alerts}",
+        endpoint: "abfss://secondary-storage@adlspayguard01.dfs.core.windows.net/gold/",
+        rbac: "Governed via Unity Catalog External Location payguard-external-location.",
+        contract: "4-state two-way reconciliation (PERFECT_MATCH, AMOUNT_MISMATCH, PENDING_T1_CLEARING, UNRECONCILED_MISSING_BANK), 1.5% MDR net payout calculation, 5-min sliding fraud velocity alerts, and 2 views (vw_merchant_daily_settlement, vw_reconciliation_breaks)."
+      },
+      lakeflow: {
+        title: "Production Databricks Lakeflow Job (payguard)",
+        badge: "UNPAUSED File Arrival Trigger • Queue Enabled",
+        resourceId: "Job Name: payguard • Cluster: 1212-041632-cf411n6q",
+        endpoint: "Trigger URL: abfss://landing@adlspayguard01.dfs.core.windows.net/stream_landing/",
+        rbac: "Executes notebooks under /Workspace/Users/dataengprepnew@outlook.com/payguard/ as dataengprepnew@outlook.com.",
+        contract: "4-task DAG: 01_bronze_autoloader -> parallel [02a_silver_cleansing, 02b_silver_bank_clearing] -> 03_gold_reconciliation."
+      }
+    };
+
+    function renderNodeInspector(nodeKey) {
+      const data = ARCH_NODES[nodeKey];
+      if (!data) return;
+      const inspector = document.getElementById("nodeInspector");
+      inspector.innerHTML = `
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-800">
+          <div class="font-bold text-white text-sm sm:text-base">${data.title}</div>
+          <span class="text-xs font-mono px-2.5 py-1 rounded-lg bg-indigo-500/10 text-indigo-300 border border-indigo-500/20 self-start">${data.badge}</span>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-3 text-xs">
+          <div class="space-y-2">
+            <div>
+              <span class="text-slate-400 uppercase font-semibold tracking-wider text-[10px]">Resource ID / Qualified Name</span>
+              <div class="font-mono text-emerald-300 mt-0.5 break-all">${data.resourceId}</div>
+            </div>
+            <div>
+              <span class="text-slate-400 uppercase font-semibold tracking-wider text-[10px]">Endpoint / Storage Path</span>
+              <div class="font-mono text-slate-200 mt-0.5 break-all">${data.endpoint}</div>
+            </div>
+          </div>
+          <div class="space-y-2">
+            <div>
+              <span class="text-slate-400 uppercase font-semibold tracking-wider text-[10px]">Identity &amp; RBAC Governance</span>
+              <div class="text-slate-300 mt-0.5 leading-relaxed">${data.rbac}</div>
+            </div>
+            <div>
+              <span class="text-slate-400 uppercase font-semibold tracking-wider text-[10px]">Technical Contract</span>
+              <div class="text-slate-300 mt-0.5 leading-relaxed">${data.contract}</div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    document.querySelectorAll(".arch-node").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".arch-node").forEach(b => b.classList.remove("active-node"));
+        btn.classList.add("active-node");
+        renderNodeInspector(btn.dataset.node);
+      });
+    });
+    renderNodeInspector("adls");
+
+    // =========================================================================
+    // 2. CUT-OFF & RECONCILIATION SIMULATOR WIDGET
+    // =========================================================================
+    const SIM_STAGES = {
+      dayT: {
+        title: "Day T Snapshot (Prior to Track B Bank Clearing Arrival)",
+        subtitle: "247 raw JSON authorizations ingested into Bronze → deduplicated to 238 unique rows in Silver Track A. Gold runs before partner bank files arrive.",
+        cards: [
+          { label: "PERFECT_MATCH", count: "0 txns", amount: "₹0.00", status: "READY_FOR_PAYOUT", color: "text-slate-400" },
+          { label: "UNRECONCILED_MISSING_BANK", count: "238 txns", amount: "₹1,934,449.09", status: "HOLD (Escrow)", color: "text-amber-400" },
+          { label: "AMOUNT_MISMATCH", count: "0 txns", amount: "₹0.00", status: "HOLD", color: "text-slate-400" },
+          { label: "Fraud Velocity Alerts", count: "1 Alert", amount: "₹249,995.00", status: "MERC_IND_005 (5× ₹49,999)", color: "text-rose-400" }
+        ],
+        note: "100% of Day T merchant payouts are safely placed on HOLD until partner bank clearing confirmation arrives via ADF."
+      },
+      dayT1: {
+        title: "Day T+1 Run (ADF pl_ingest_sql_to_bronze with p_cutoff_minutes_ago = 5)",
+        subtitle: "ADF extracts pre-cut-off bank clearing batches into Parquet while holding back the latest 52 post-cut-off rows in Azure SQL.",
+        cards: [
+          { label: "PERFECT_MATCH", count: "307 txns", amount: "₹2,579,851.79", status: "READY_FOR_PAYOUT", color: "text-emerald-400" },
+          { label: "UNRECONCILED_MISSING_BANK", count: "52 txns", amount: "₹323,329.13", status: "HOLD (Cut-Off Rollover)", color: "text-amber-400" },
+          { label: "AMOUNT_MISMATCH", count: "4 txns", amount: "₹14,750.79 (-₹100 var)", status: "HOLD (Ops Review)", color: "text-rose-400" },
+          { label: "Fraud Velocity Alerts", count: "1 Alert", amount: "₹249,995.00", status: "HIGH_VELOCITY_BURST", color: "text-purple-400" }
+        ],
+        note: "Gold releases ₹2,579,851.79 for payout, defers 52 post-cut-off transactions to T+2, and quarantines all 4 short-settled (-₹25.00) breaks."
+      },
+      dayT2: {
+        title: "Day T+2 Rollover Run (ADF p_cutoff_minutes_ago = 0)",
+        subtitle: "Re-running ADF with p_cutoff_minutes_ago = 0 advances the high-watermark and ingests the 52 deferred T+2 bank clearing rows.",
+        cards: [
+          { label: "PERFECT_MATCH", count: "359 txns", amount: "₹2,903,180.92", status: "READY_FOR_PAYOUT", color: "text-emerald-400" },
+          { label: "UNRECONCILED_MISSING_BANK", count: "0 txns", amount: "₹0.00", status: "Cleared", color: "text-emerald-300" },
+          { label: "AMOUNT_MISMATCH", count: "4 txns", amount: "₹14,750.79 (-₹100 var)", status: "HOLD (Awaiting Bank Credit)", color: "text-rose-400" },
+          { label: "Fraud Velocity Alerts", count: "1 Alert", amount: "₹249,995.00", status: "HIGH_VELOCITY_BURST", color: "text-purple-400" }
+        ],
+        note: "All 52 deferred T+2 transactions transition automatically from UNRECONCILED_MISSING_BANK (HOLD) to PERFECT_MATCH (READY_FOR_PAYOUT)."
+      },
+      resolved: {
+        title: "Supplemental Bank Adjustment Resolution (clearing_status = 'ADJUSTED_CLEARED')",
+        subtitle: "Partner banks post +₹25.00 credit adjustments in sqldb-payguard with SYSUTCDATETIME(). ADF -> Silver Track B MERGE -> Gold MERGE clears all holds.",
+        cards: [
+          { label: "PERFECT_MATCH", count: "363 txns (100%)", amount: "₹2,917,931.71", status: "READY_FOR_PAYOUT", color: "text-emerald-400" },
+          { label: "UNRECONCILED_MISSING_BANK", count: "0 txns", amount: "₹0.00", status: "Zero Missing", color: "text-slate-400" },
+          { label: "AMOUNT_MISMATCH", count: "0 txns", amount: "₹0.00", status: "All 4 Breaks Resolved", color: "text-emerald-400" },
+          { label: "vw_reconciliation_breaks", count: "0 rows", amount: "₹0.00", status: "Clean Ledger", color: "text-indigo-400" }
+        ],
+        note: "Zero manual edits were made to the Gold Delta table—idempotent MERGE keys propagated the upstream SQL adjustment end-to-end."
+      }
+    };
+
+    function renderSimStage(stageKey) {
+      const stage = SIM_STAGES[stageKey];
+      const out = document.getElementById("simOutput");
+      out.innerHTML = `
+        <div class="lg:col-span-12 flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-800">
+          <div>
+            <div class="font-bold text-white text-sm sm:text-base">${stage.title}</div>
+            <p class="text-xs text-slate-400 mt-0.5">${stage.subtitle}</p>
+          </div>
+        </div>
+        ${stage.cards.map(c => `
+          <div class="lg:col-span-3 p-4 rounded-xl bg-slate-900 border border-slate-800 flex flex-col justify-between">
+            <div class="text-[11px] font-mono uppercase tracking-wider text-slate-400">${c.label}</div>
+            <div class="text-xl font-bold font-mono mt-1.5 ${c.color}">${c.count}</div>
+            <div class="text-xs font-mono text-slate-200 mt-0.5">${c.amount}</div>
+            <div class="text-[11px] text-slate-400 mt-2 pt-2 border-t border-slate-800/80">${c.status}</div>
+          </div>
+        `).join("")}
+        <div class="lg:col-span-12 text-xs text-emerald-300 bg-emerald-500/10 border border-emerald-500/20 rounded-lg px-3.5 py-2.5">
+          <strong>Audit Takeaway:</strong> ${stage.note}
+        </div>
+      `;
+    }
+
+    document.querySelectorAll(".sim-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".sim-btn").forEach(b => {
+          b.classList.remove("bg-indigo-600", "text-white", "shadow-md", "shadow-indigo-600/25");
+          b.classList.add("bg-slate-800", "text-slate-300");
+        });
+        btn.classList.remove("bg-slate-800", "text-slate-300");
+        btn.classList.add("bg-indigo-600", "text-white", "shadow-md", "shadow-indigo-600/25");
+        renderSimStage(btn.dataset.stage);
+      });
+    });
+    renderSimStage("dayT");
+
+    // =========================================================================
+    // 3. SIDEBAR NAVIGATION BUILDER, CHECKLIST PERSISTENCE & SEARCH/PHASE FILTER
+    // =========================================================================
+    const STORAGE_KEY = "payguard_runbook_completed_steps_v1";
+    const stepCards = Array.from(document.querySelectorAll(".step-card"));
+    const checkboxes = Array.from(document.querySelectorAll(".step-checkbox"));
+
+    const PHASE_LABELS = {
+      "1": "Phase 1: Azure Infra & Security",
+      "2": "Phase 2: DB & Simulator",
+      "3": "Phase 3: Bronze & Silver A",
+      "4": "Phase 4: ADF Cut-Off",
+      "5": "Phase 5: Silver B & Gold",
+      "6": "Phase 6: Lakeflow & Breaks"
+    };
+
+    function buildSidebarNav() {
+      const nav = document.getElementById("sidebarNav");
+      const grouped = {};
+      stepCards.forEach(card => {
+        const p = card.dataset.phase;
+        if (!grouped[p]) grouped[p] = [];
+        grouped[p].push({
+          id: card.dataset.step,
+          href: `#${card.id}`,
+          title: card.dataset.title.replace(/^Step \d+:\s*/, "")
+        });
+      });
+
+      nav.innerHTML = Object.keys(grouped).map(phase => `
+        <div class="space-y-1">
+          <div class="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">${PHASE_LABELS[phase]}</div>
+          ${grouped[phase].map(item => `
+            <a href="${item.href}" data-nav-step="${item.id}" class="sidebar-link flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-slate-900 transition">
+              <span class="nav-dot w-2 h-2 rounded-full bg-slate-700 shrink-0"></span>
+              <span class="font-mono text-[11px] text-indigo-400 shrink-0">${item.id.padStart(2, "0")}</span>
+              <span class="truncate">${item.title}</span>
+            </a>
+          `).join("")}
+        </div>
+      `).join("");
+    }
+
+    function loadProgress() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function saveProgress(completedIds) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(completedIds));
+      } catch (e) {
+        // Ignore storage quota errors in restricted frames
+      }
+    }
+
+    function updateProgressUI() {
+      const completed = loadProgress();
+      checkboxes.forEach(cb => {
+        const isDone = completed.includes(cb.dataset.stepId);
+        cb.checked = isDone;
+        const card = cb.closest(".step-card");
+        if (card) {
+          card.classList.toggle("border-emerald-600/50", isDone);
+        }
+        const navLink = document.querySelector(`.sidebar-link[data-nav-step="${cb.dataset.stepId}"] .nav-dot`);
+        if (navLink) {
+          navLink.classList.toggle("bg-emerald-400", isDone);
+          navLink.classList.toggle("bg-slate-700", !isDone);
+        }
+      });
+
+      const total = checkboxes.length;
+      const pct = Math.round((completed.length / total) * 100);
+      document.getElementById("progressText").textContent = `${completed.length} / ${total} Steps Completed`;
+      document.getElementById("progressBar").style.width = `${pct}%`;
+    }
+
+    checkboxes.forEach(cb => {
+      cb.addEventListener("change", () => {
+        let completed = loadProgress();
+        const id = cb.dataset.stepId;
+        if (cb.checked && !completed.includes(id)) {
+          completed.push(id);
+        } else if (!cb.checked) {
+          completed = completed.filter(x => x !== id);
+        }
+        saveProgress(completed);
+        updateProgressUI();
+      });
+    });
+
+    document.getElementById("resetProgressBtn").addEventListener("click", () => {
+      saveProgress([]);
+      updateProgressUI();
+    });
+
+    // Phase Filter & Search Filtering
+    let activePhase = "all";
+    let searchQuery = "";
+
+    function applyFilters() {
+      stepCards.forEach(card => {
+        const matchesPhase = activePhase === "all" || card.dataset.phase === activePhase;
+        const matchesQuery = !searchQuery || card.textContent.toLowerCase().includes(searchQuery);
+        card.style.display = (matchesPhase && matchesQuery) ? "" : "none";
+      });
+
+      document.querySelectorAll(".phase-header").forEach(header => {
+        const p = header.dataset.phaseGroup;
+        const anyVisible = stepCards.some(c => c.dataset.phase === p && c.style.display !== "none");
+        header.style.display = anyVisible ? "" : "none";
+      });
+    }
+
+    document.querySelectorAll(".phase-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".phase-btn").forEach(b => {
+          b.classList.remove("bg-indigo-600", "text-white", "font-semibold");
+          b.classList.add("bg-slate-900", "text-slate-300", "font-medium");
+        });
+        btn.classList.remove("bg-slate-900", "text-slate-300", "font-medium");
+        btn.classList.add("bg-indigo-600", "text-white", "font-semibold");
+        activePhase = btn.dataset.phase;
+        applyFilters();
+      });
+    });
+
+    document.getElementById("searchInput").addEventListener("input", (e) => {
+      searchQuery = e.target.value.trim().toLowerCase();
+      applyFilters();
+    });
+
+    // Mobile Sidebar Drawer Toggle
+    const sidebar = document.getElementById("sidebar");
+    document.getElementById("mobileMenuBtn").addEventListener("click", () => {
+      sidebar.classList.toggle("-translate-x-full");
+    });
+
+    // =========================================================================
+    // 4. ONE-CLICK COPY BUTTONS (iFrame-Safe document.execCommand Fallback)
+    // =========================================================================
+    document.querySelectorAll(".copy-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const codeEl = btn.closest(".rounded-xl").querySelector("pre code");
+        if (!codeEl) return;
+        const text = codeEl.innerText;
+
+        const textarea = document.createElement("textarea");
+        textarea.value = text;
+        textarea.style.position = "fixed";
+        textarea.style.opacity = "0";
+        document.body.appendChild(textarea);
+        textarea.select();
+        try {
+          document.execCommand("copy");
+          const orig = btn.textContent;
+          btn.textContent = "Copied!";
+          btn.classList.add("bg-emerald-600", "text-white");
+          btn.classList.remove("bg-slate-800", "text-slate-200");
+          setTimeout(() => {
+            btn.textContent = orig;
+            btn.classList.remove("bg-emerald-600", "text-white");
+            btn.classList.add("bg-slate-800", "text-slate-200");
+          }, 1800);
+        } finally {
+          document.body.removeChild(textarea);
+        }
+      });
+    });
+
+    // Initialize UI
+    buildSidebarNav();
+    updateProgressUI();
+  </script>
+</body>
+</html>

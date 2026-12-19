@@ -1,0 +1,24 @@
+{
+    "name": "ls_azuresql_payguard",
+    "type": "Microsoft.DataFactory/factories/linkedservices",
+    "properties": {
+        "annotations": [],
+        "type": "AzureSqlDatabase",
+        "typeProperties": {
+            "server": "sqlsrv-payguard-02.database.windows.net",
+            "database": "sqldb-payguard-amit",
+            "encrypt": "mandatory",
+            "trustServerCertificate": false,
+            "authenticationType": "SQL",
+            "userName": "payguard-admin-amit",
+            "password": {
+                "type": "AzureKeyVaultSecret",
+                "store": {
+                    "referenceName": "AzureKeyVault1",
+                    "type": "LinkedServiceReference"
+                },
+                "secretName": "sql-password"
+            }
+        }
+    }
+}
